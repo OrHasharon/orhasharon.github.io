@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-28T15:05:47+00:00",
+ "updated": "2026-11-28T23:24:19+00:00",
  "source": "yt-dlp",
  "videos": [
   {
@@ -9,6 +9,18 @@
    "date": "2026-11-28",
    "type": "sermon",
    "duration": 2413,
+   "series": [
+    "אגרת אל הקולוסים"
+   ],
+   "thumb": "maxresdefault"
+  },
+  {
+   "id": "biEjl8AzUZ4",
+   "title": "הלל",
+   "rawTitle": "28/11/2026 הלל",
+   "date": "2026-11-28",
+   "type": "hallel",
+   "duration": 1382,
    "series": [],
    "thumb": "maxresdefault"
   },
@@ -19,7 +31,9 @@
    "date": "2026-11-21",
    "type": "sermon",
    "duration": 2655,
-   "series": [],
+   "series": [
+    "אגרת אל הקולוסים"
+   ],
    "thumb": "maxresdefault"
   },
   {
@@ -2571,16 +2585,6 @@
     "זכריה"
    ],
    "thumb": "maxresdefault"
-  },
-  {
-   "id": "biEjl8AzUZ4",
-   "title": "הלל",
-   "rawTitle": "28/11/2926 הלל",
-   "date": null,
-   "type": "hallel",
-   "duration": 1382,
-   "series": [],
-   "thumb": "maxresdefault"
   }
  ],
  "playlists": [
@@ -2588,12 +2592,14 @@
    "id": "PLalQkyg3PgN0",
    "title": "אגרת אל הקולוסים",
    "videoIds": [
+    "MZLFwgy4YuE",
+    "dQn5OZX0Lu0",
     "jE1F33k2fj8",
     "pmnNv8RP4IQ",
     "gkRz_oO_qKE",
     "izsShYvXcrk"
    ],
-   "cover": "jE1F33k2fj8"
+   "cover": "MZLFwgy4YuE"
   },
   {
    "id": "PLOlYhdzLQsJ8",
