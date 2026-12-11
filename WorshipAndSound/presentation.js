@@ -175,7 +175,7 @@ function ptSupperHtml(iso, can, open) {
   const summary = `🍞 סעודת האדון <small>· ${c ? (c.communion_ref ? esc(c.communion_ref) : "יש פסוק") : "הפסוק הקבוע של המצגת"}</small>${c ? from : ""}`;
   if (!can) {
     return `<details class="pt-section pt-pray" data-key="supper-${iso}"${open ? " open" : ""}><summary class="pt-label">${summary}</summary>
-      ${c ? `<p>${esc(c.communion_verse)} <small>${esc(c.communion_ref || "")}</small></p>` : `<p class="pt-empty">הפסוק הקבוע של המצגת.</p>`}</details>`;
+      ${c ? `<p>${starHtml(c.communion_verse, esc)} <small>${esc(c.communion_ref || "")}</small></p>` : `<p class="pt-empty">הפסוק הקבוע של המצגת.</p>`}</details>`;
   }
   return `<details class="pt-section pt-pray" data-key="supper-${iso}"${open ? " open" : ""}><summary class="pt-label">${summary}</summary>
     <div class="pt-form" data-pt-supper="${iso}">

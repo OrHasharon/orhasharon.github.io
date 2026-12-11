@@ -44,6 +44,10 @@ function lyricFontSize(lines, { width = 876, height = 356, max = 44, min = 30, g
 // big, right-aligned across the slide, a long passage over several slides; the source small at the top left, no brackets.
 // The reading slide's body: 800pt wide, 398pt high.
 const SUPPER_SIZE = 36;
+// "*11* כָּל כֹּהֵן": text between stars is BOLD (the stars themselves are not shown) — used by the screen, the PowerPoint
+// and the presentation tab
+const starRuns = (t) => (t || "").split("*").map((x, n) => ({ t: x, b: n % 2 === 1 && (t.split("*").length % 2 === 1 || n < t.split("*").length - 1) })).filter((x) => x.t);
+const starHtml = (t, esc) => starRuns(t).map((x) => (x.b ? `<b>${esc(x.t)}</b>` : esc(x.t))).join("");
 function supperSlides(verse, ref) {
   const text = (verse || "").replace(/(^|[\s;:.,(])(\d{1,3})(?=[\u05D0-\u05EA])/g, "$1$2 ").replace(/[ \t]{2,}/g, " ").trim();
   const plain = text.replace(/[\u0591-\u05C7]/g, "");

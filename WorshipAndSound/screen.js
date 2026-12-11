@@ -233,7 +233,7 @@ function tplParas(el, entry) {
   if (el.role === "parasha_name") return [like(0, wk("parasha"))];
   if (el.role === "parasha_refs") return linesOf(wk("parashaRefs")).map((t) => like(0, t));
   if (el.role === "reading_ref") { const p = like(0, entry.ref ?? wk("readingRef")); return [entry.supper ? { ...p, algn: "r", rtl: true, runs: p.runs.map((r) => ({ ...r, sz: 26, b: true, i: false, c: "#d8be83", f: "Arial" })) } : p]; }
-  if (el.role === "reading_body") return (entry.lines || []).map((t) => { const p = like(0, t); return entry.supper ? { ...p, algn: "r", runs: p.runs.map((r) => ({ ...r, sz: entry.supper })) } : p; });
+  if (el.role === "reading_body") return (entry.lines || []).map((t) => { const p = like(0, t); return entry.supper ? { ...p, algn: "r", runs: p.runs.flatMap((r) => starRuns(r.t).map((x) => ({ ...r, sz: entry.supper, t: x.t, ...(x.b ? { b: true } : {}) }))) } : p; });
   if (el.role === "prayers") return (entry.lines || []).map((t) => { const p = el.paras[0]; return { ...p, runs: prayerRuns(t, { ...p.style, c: "#F5F7FA" }) }; });
   if (el.role === "title" && entry.song) return [{ ...el.paras[0], runs: [{ ...el.paras[0].style, t: showTitle(entry.song.title) }] }];
   if (el.role === "lyrics" && entry.song) {

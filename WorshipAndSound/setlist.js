@@ -320,7 +320,9 @@ async function buildPptx(iso) {
           const gold = (sp) => right(sp.replace(/<a:off x="\d+" y="\d+"\/>/, '<a:off x="3810000" y="190500"/>').replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="7874000" cy="508000"/>')
             .replace(/<a:rPr\b([^>]*?)(\/>|>[\s\S]*?<\/a:rPr>)/g, (m, at) => `<a:rPr${at.replace(/\s(sz|b|i)="[^"]*"/g, "").replace(/\/$/, "")} sz="2600" b="1"><a:solidFill><a:srgbClr val="D8BE83"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr>`));
           let x = t ? xml.replace(t, gold(setParagraphs(t, [sup.ref], (ps) => ps[0]))) : xml;
-          return bd ? x.replace(bd, right(setParagraphs(bd, [page.join(" ")], (ps) => ps[0]).replace(/sz="\d+"/g, `sz="${sup.size * 100}"`))) : x;
+          const bold = (sp) => sp.replace(/<a:r>(<a:rPr[\s\S]*?(?:<\/a:rPr>|\/>))<a:t>([^<]*)<\/a:t><\/a:r>/g, (m, rPr, t) => !t.includes("*") ? m
+            : starRuns(t).map((r) => `<a:r>${r.b ? rPr.replace(/\sb="[^"]*"/, "").replace(/^<a:rPr/, '<a:rPr b="1"') : rPr}<a:t>${r.t}</a:t></a:r>`).join(""));
+          return bd ? x.replace(bd, bold(right(setParagraphs(bd, [page.join(" ")], (ps) => ps[0]).replace(/sz="\d+"/g, `sz="${sup.size * 100}"`)))) : x;
         }));
       }
       continue;
