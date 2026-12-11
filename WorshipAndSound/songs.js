@@ -468,6 +468,18 @@ async function pdfPages(file) {
     }
     pages.push({ items, width, ocr });
   }
+  // OnSong (an iPad app) writes its PDFs differently: see toLine / mergeChordLines (pdfToSongs.onsong)
+  const meta = await pdf.getMetadata().catch(() => null);
+  pages.onsong = /onsong/i.test(meta?.info?.Creator || "") || /onsong/i.test(meta?.info?.Producer || "");
+  // Some PDFs (OnSong among them) put a letter's dagesh / shin dot BEFORE the letter ("ּב", "ׁש", "הֹודּו" for הוֹדוּ).
+  // A shin dot before its shin can't happen in real text, so a few items opening that way = the whole file is like that:
+  // move each such mark after its letter (and a holam before a vav onto the vav).
+  const all = pages.flatMap((pg) => pg.items);
+  // (only for OnSong: Wb.pdf has it too, but its niqqud is tuned to the old reading — don't move it)
+  if (pages.onsong && all.filter((it) => it.w > 0.5 && /^[ּׁׂ][א-ת]/.test(it.str)).length >= 3) {
+    pages.marksInOrder = true; // now each letter's marks follow it, as in a Word file
+    for (const it of all) it.str = it.str.replace(/([ּׁׂ]+)([א-ת])/g, "$2$1").replace(/ֹו/g, "וֹ");
+  }
   return pages;
 }
 
@@ -479,6 +491,8 @@ async function pdfToSongs(file) {
   let totalText = 0;
   pdfToSongs.ocr = src.some((pg) => pg.ocr);
   pdfToSongs.word = isDocxFile(file); // a Word file keeps each letter's marks in order (toLine)
+  pdfToSongs.onsong = !!src.onsong;
+  pdfToSongs.marksInOrder = !!src.marksInOrder;
   const all = []; // every line of the document, in reading order
   for (let p = 1; p <= src.length; p++) {
     const { items, width } = src[p - 1];
@@ -790,7 +804,7 @@ function toLine(l) {
     const chars = [...it.str];
     const letters = chars.filter((ch) => !IS_MARK.test(ch));
     if (it.w < 0.5 && letters.join("").trim()) { tails.push(it); continue; }
-    if (!letters.join("").trim()) { chars.forEach((ch) => IS_MARK.test(ch) && floating.push({ ch, x: it.x + it.w / 2 })); continue; }
+    if (!letters.join("").trim()) { chars.forEach((ch) => IS_MARK.test(ch) && floating.push({ ch, x: it.x + it.w / 2, zw: it.w < 0.5 })); continue; }
     const lw = it.w / Math.max(1, letters.length);
     let kept = "", seen = 0;
     chars.forEach((ch) => {
@@ -801,7 +815,7 @@ function toLine(l) {
         // (in a Word file only: there the text keeps each letter's marks in order. In a PDF the marks come in the
         // order they sit on the page, so a mark after a mark may belong to another letter — the old rule stays there)
         const base = kept.replace(/[֑-ׇ]+$/, "").slice(-1);
-        if (prev && (pdfToSongs.word ? base && base !== " " : !IS_MARK.test(prev) && prev !== " ")) kept += ch;
+        if (prev && (pdfToSongs.word || pdfToSongs.marksInOrder ? base && base !== " " : !IS_MARK.test(prev) && prev !== " ")) kept += ch;
         else floating.push({ ch, x: rtl ? it.x + it.w - (seen + 0.5) * lw : it.x + (seen + 0.5) * lw });
       } else { kept += ch; seen++; }
     });
@@ -857,9 +871,11 @@ function toLine(l) {
   for (const m of floating.sort((a, b) => b.x - a.x)) {
     let best = -1, bestD = Infinity;
     const vowel = VOWEL.test(m.ch);
+    // OnSong: a mark on its own sits at its letter's LEFT edge, not over its middle
+    const mx = pdfToSongs.onsong && m.zw ? m.x + (rtl ? cw / 2 : -cw / 2) : m.x;
     for (let i = 0; i < text.length; i++) {
       if (IS_MARK.test(text[i]) || text[i] === " ") continue;
-      const d = Math.abs(pos[i] - m.x) + (vowel && hasVowel(i) ? 1e6 : 0);
+      const d = Math.abs(pos[i] - mx) + (vowel && hasVowel(i) ? 1e6 : 0);
       if (d < bestD) { bestD = d; best = i; }
     }
     if (best < 0) continue;
@@ -893,6 +909,33 @@ function toLine(l) {
       pos.splice(at + m[1].length, 1); // the removed space
       re.lastIndex = at + fixed.length;
     }
+  }
+  if (pdfToSongs.onsong && rtl && HEB.test(text)) {
+    // OnSong leaves a gap in a word when the chord over a syllable is wider than it ("חַ סְדּוֹ", "תוֹדָ ה", "וְעַ ד-דֹּר"):
+    // no Hebrew word is a single letter, so a lone letter goes back to its word
+    const cut = (k) => { text = text.slice(0, k) + text.slice(k + 1); pos.splice(k, 1); };
+    const FIN = /[ךםןףץ]/, LONE = /(^| )([א-ת][֑-ׇ]*)(?=[ \-־,.;:!?)(]|$)/g;
+    for (let m, guard = 0; (m = LONE.exec(text)) && guard < 50; guard++) {
+      const at = m.index + m[1].length, end = at + m[2].length;
+      const prevWord = m[1] === " " ? (text.slice(0, at - 1).match(/\S+$/) || [""])[0] : "";
+      const pl = (prevWord.match(/([א-ת])[֑-ׇ]*$/) || [])[1]; // the previous word ends with this letter
+      const prevOK = pl && !FIN.test(pl) && !/^(בית|פזמון)$/.test(prevWord);
+      const nextOK = text[end] === " " && /[א-ת]/.test(text[end + 1] || "");
+      if (prevOK && (FIN.test(m[2][0]) || !nextOK)) cut(at - 1);
+      else if (nextOK && !FIN.test(m[2][0])) cut(end);
+      else if (prevOK) cut(at - 1);
+      else continue;
+      LONE.lastIndex = 0;
+    }
+    // OnSong puts the comma after a hyphenated first word ("הוֹדוּ-לוֹ,") at the line's very start
+    const lead = text.match(/^([,;:]) ?(\S+)/);
+    if (lead) {
+      const n = lead[0].length, wp = pos.slice(n - lead[2].length, n);
+      text = lead[2] + lead[1] + text.slice(n);
+      pos.splice(0, n, ...wp, wp[wp.length - 1]);
+    }
+    // its brackets come mirrored: ")וְלוֹ(" is "(וְלוֹ)"
+    text = text.replace(/\)([^()]*)\(/g, "($1)");
   }
   const h = Math.max(...l.items.map((i) => i.h));
   if (!HEB.test(text)) {
@@ -964,16 +1007,23 @@ function mergeChordLines(lines) {
       out.push(order.map((c) => `[${c.name}]`).join(" ")); continue;
     }
     // insert each chord before the lyric char nearest to where the chord starts
+    // OnSong lines a chord's start up with the START of its syllable (not its middle): look half a letter further in
+    const cw = median(next.pos.slice(1).map((x, k) => Math.abs(x - next.pos[k])).filter((d) => d > 0.5)) || 5;
+    const lastX = next.rtl ? Math.min(...next.pos) : Math.max(...next.pos);
     const inserts = ln.chords.map((c) => {
       const anchor = next.rtl ? c.xR : c.xL;
+      // a chord wholly past the end of the words (after the last letter) goes at the end of the line
+      if (pdfToSongs.onsong && (next.rtl ? anchor < lastX - cw * 0.6 : anchor > lastX + cw * 0.6)) return { at: next.text.length, name: c.name };
+      const a = pdfToSongs.onsong ? anchor + (next.rtl ? -cw / 2 : cw / 2) : anchor;
       let best = 0, bestD = Infinity;
-      next.pos.forEach((x, k) => { const d = Math.abs(x - anchor); if (d < bestD) { bestD = d; best = k; } });
+      next.pos.forEach((x, k) => { const d = Math.abs(x - a); if (d < bestD) { bestD = d; best = k; } });
       return { at: best, name: c.name };
     }).sort((a, b) => b.at - a.at);
     let t = next.text;
     for (const ins of inserts) {
       let at = ins.at;
-      while (at < t.length && /[֑-ׇ ]/.test(t[at])) at++; // stick to the next letter, never split it from its niqqud
+      // stick to the next letter, never split it from its niqqud (OnSong: nor put a chord on a comma)
+      while (at < t.length && (pdfToSongs.onsong ? /[֑-ׇ ,.;:]/ : /[֑-ׇ ]/).test(t[at])) at++;
       t = t.slice(0, at) + `[${ins.name}]` + t.slice(at);
     }
     out.push(t.replace(/ {2,}/g, " ").trimEnd());
@@ -989,7 +1039,7 @@ async function applyRepairs() {
   applyRepairs.done = true;
   const sig = (t) => t.replace(/\[[^\]]*\]/g, "").replace(/[\s\u0591-\u05C7]/g, "") + "|" + [...t.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]).join(" ");
   const heb = (t) => (t || "").replace(/[^א-ת]/g, "");
-  const ids = [...new Set([...SONG_REPAIRS.map((r) => r.id), ...CHORUS_MARKS.map((r) => r.id)])];
+  const ids = [...new Set([...SONG_REPAIRS.map((r) => r.id), ...CHORUS_MARKS.map((r) => r.id)])].filter((x) => x != null);
   const { data, error } = await sb.from("songs").select("id, title, content").in("id", ids);
   if (error || !data) return;
   let n = 0;

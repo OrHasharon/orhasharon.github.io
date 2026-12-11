@@ -144,6 +144,8 @@ function repaired(content) {
   if (repairing || typeof SONG_REPAIRS === "undefined" || !content || content.indexOf("\n") < 0) return content;
   if (!repairMap) {
     repairMap = new Map(SONG_REPAIRS.map((f) => [repairSig(f.content), f.content]));
+    // an entry can also name the broken copy itself ("broken"), when it differs in more than niqqud and spaces
+    SONG_REPAIRS.filter((f) => f.broken).forEach((f) => repairMap.set(repairSig(f.broken), f.content));
     repairMap.marks = new Map((typeof CHORUS_SIGS !== "undefined" ? CHORUS_SIGS : []).filter((m) => m.k != null).map((m) => [m.sig, m.k]));
     repairMap.orders = new Map((typeof CHORUS_SIGS !== "undefined" ? CHORUS_SIGS : []).filter((m) => m.order).map((m) => [m.sig, m.order]));
   }
