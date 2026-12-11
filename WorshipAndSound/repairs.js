@@ -5,7 +5,9 @@ const SONG_REPAIRS = [{"id": 60, "content": "[Em]בָּרוּךְ הַבָּא [
 const CHORUS_MARKS = [{ id: 63, k: 1 }]; // (בואו ונשוב: by its exact order below, not a chorus mark)
 // chorus marks for EVERY copy of a song (any file / upload), by the letters of its first line; k = the chorus section.
 // 'מה אשיב': A מה אשיב, B כי חלצת = chorus, C בחצרות -> A B C B (Uriya: the chorus comes back after the 2nd verse too)
-const CHORUS_FIRST = [{ first: "מהאשיבליהוהכלתגמולוהיעלי", k: 1 }];
+const CHORUS_FIRST = [{ first: "מהאשיבליהוהכלתגמולוהיעלי", k: 1 },
+  // 'כי אל שומרנו': A השכיבנו, B כי אל שומרנו מצילנו אתה = chorus (Uriya 2026-12-11: after every verse), C ותקננו, D ושמור
+  { first: "השכיבנואדניאלוהנולשלום", k: 1 }];
 // the same chorus marks, by the song's words + chords (used when showing a song, chords.js)
 const CHORUS_SIGS = [{"sig": "מה-אשיבליהוה,כל-תגמולוהיעליכוס-ישועותאשא,ובשםיהוהאקראמה-אשיבליהוה,כל-תגמולוהיעליכוס-ישועותאשא,ובשםיהוהאקראכיחלצתנפשי,ממותאת-עינימן-דמעהאת-רגלימדחי,אתהלך,לפנייהוהבארצותהחייםכיחלצתנפשי,ממותאת-עינימן-דמעהאתהלך,לפנייהוהבארצותהחייםבחצרות,ביתיהוה,בתוככיירושלםכוס-ישועותאשא,ובשםיהוהאקרא(X2)|C G Am Em B Em Bm C Em G Am Em B Em Bm C G D B Em C Em C D G D B Em C Em D Em Em G Am Em B Em Bm C", "k": 1}, {"sig": "בואוונשובאלאדניהואירפאנוויחבושאתמכאובינוביוםהשניהואיחיינו,וביוםהשלישייקימנונחייה,נחייהלפניו,ונדעה,נדעהאתאדניוהואיבוא,הואיבואאלינוהואיבוא,אלינוכגשם,אלינוכגשםהשיבנואדניאליך,ואליךאדנינשובהבואוחדש,חדשאתימינו,חדשאתימינוכקדםעכשיואנורואיםבמעורפלאבלאזנראהאותופניםאלפנים|Em Bm D A Em Bm D A G D F#m Bm G Bm G Bm F#m G Bm F#m G Bm F#m G Bm A Bm A Em Bm D A Em Bm D A G D F#m Bm G Bm G A Bm G A Bm A", "order": "1 2 3 2 4"}];
 

@@ -83,7 +83,7 @@ function nextMeetingCard(mt) {
     </div>` : `
     <div class="nc-actions">
       <button class="btn nc-live" data-nc="live" data-date="${iso}">▶ שידור בלייב</button>
-      <button class="btn ghost" data-nc="session" data-date="${iso}">🎵 סשן הלל</button>
+      <button class="btn ghost" data-nc="session" data-date="${iso}">🎵 סשן הלל (${songs.length})</button>
       <details class="nc-menu nc-wide">
         <summary class="btn ghost">🖥️ להקרנה ולהדפסה <span class="nc-chev" aria-hidden="true">▾</span></summary>
         <div class="nc-menu-items">
