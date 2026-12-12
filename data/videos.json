@@ -1,7 +1,17 @@
 {
- "updated": "2026-11-28T23:24:19+00:00",
+ "updated": "2026-12-12T21:37:42+00:00",
  "source": "yt-dlp",
  "videos": [
+  {
+   "id": "675hV2CJuxI",
+   "title": "הלל",
+   "rawTitle": "12/12/2026 הלל",
+   "date": "2026-12-12",
+   "type": "hallel",
+   "duration": 1467,
+   "series": [],
+   "thumb": "maxresdefault"
+  },
   {
    "id": "MZLFwgy4YuE",
    "title": "אִם מַתֶּם עִם הַמָּשִׁיחַ לְגַבֵּי עִקְּרֵי הָעוֹלָם | הקולוסים ב 13-23",
