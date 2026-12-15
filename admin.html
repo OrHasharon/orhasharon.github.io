@@ -90,17 +90,18 @@
     //   duty = "תורניות" (the תורניות + שיבוצים tabs), meetings = "אסיפות שבת". No team-site access, no admin rights.
     let editors = [], editorsReady = false, rolesReady = false;
     const ROLES = [["duty", "תורניות"], ["meetings", "אסיפות שבת"]];
-    const roleSel = (email, role, attr) => editorsReady ? `<select class="adm-name adm-role" ${attr}="${esc(email)}" aria-label="תפקיד">
-        <option value="admin"${role === "admin" ? " selected" : ""}>מנהל/ת</option><option value="editor"${role === "editor" ? " selected" : ""}>הרשאות:</option></select>` : "";
-    const roleChecks = (email, roles, attr) => `<span class="adm-roles">${ROLES.map(([k, label]) =>
-        `<label><input type="checkbox" ${attr}="${esc(email)}" value="${k}"${roles.includes(k) ? " checked" : ""}${!rolesReady && k !== "duty" ? " disabled" : ""}> ${label}</label>`).join("")}</span>`;
+    // one list: מנהל/ת, or the editor roles — alone or together (value "duty,meetings")
+    const ROLE_OPTS = [["admin", "מנהל/ת"], ["duty", "תורניות"], ["meetings", "אסיפות שבת"], ["duty,meetings", "תורניות + אסיפות שבת"]];
+    const roleKey = (roles) => ["duty", "meetings"].filter((k) => roles.includes(k)).join(",") || "duty";
+    const roleSel = (email, key, attr) => editorsReady ? `<select class="adm-name adm-role" ${attr}="${esc(email)}" aria-label="הרשאות">
+        ${ROLE_OPTS.map(([v, l]) => `<option value="${v}"${v === key ? " selected" : ""}${!rolesReady && v.includes("meetings") ? " disabled" : ""}>${l}</option>`).join("")}</select>` : "";
     function renderAdmins() {
       const me = (user?.email || "").toLowerCase();
       const missing = namesReady ? admins.filter((a) => normPhone(a.phone).length < 9) : [];
       $("adm-admins").innerHTML = `<h2>מנהלים</h2>
         <p class="adm-hint">מנהלים נכנסים כאן עם Gmail, ונכנסים לאתר גם עם מספר הטלפון שלהם. השמות מופיעים למי שהמספר שלו לא ברשימה: "נא פנה לאדמין: …".</p>
         ${namesReady ? "" : `<p class="db-warning">כדי לשמור שם וטלפון למנהלים, צריך להריץ ב-Supabase את <b dir="ltr">site_admins.sql</b>.</p>`}
-        ${editorsReady ? `<p class="adm-hint"><b>הרשאות</b>: נכנס/ת כאן עם Gmail ורואה רק את הלשוניות שסומנו (בלי גישה לאתר הצוות ולשאר הניהול). <b>תורניות</b> = תורניות ושיבוצים. <b>אסיפות שבת</b> = תאריכים ומיקומים. אפשר לסמן כמה.</p>` : `<p class="db-warning">כדי להוסיף הרשאות, צריך להריץ ב-Supabase את <b dir="ltr">duty_editors.sql</b>.</p>`}
+        ${editorsReady ? `<p class="adm-hint"><b>תורניות</b> / <b>אסיפות שבת</b>: נכנס/ת כאן עם Gmail ורואה רק את הלשוניות האלה (בלי גישה לאתר הצוות ולשאר הניהול). <b>תורניות</b> = תורניות ושיבוצים. <b>אסיפות שבת</b> = תאריכים ומיקומים.</p>` : `<p class="db-warning">כדי להוסיף הרשאות, צריך להריץ ב-Supabase את <b dir="ltr">duty_editors.sql</b>.</p>`}
         ${editorsReady && !rolesReady ? `<p class="db-warning">כדי לתת הרשאת "אסיפות שבת", צריך להריץ ב-Supabase את <b dir="ltr">editor_roles.sql</b>.</p>` : ""}
         ${missing.length ? `<p class="sa-alert" role="alert">⚠ חסר מספר טלפון ל: ${missing.map((a) => esc(a.display_name || a.email)).join(", ")}</p>` : ""}
         <ul class="adm-list">${admins.map((a) => `<li>${namesReady ? `<input class="adm-name" data-adm-name="${esc(a.email)}" value="${esc(a.display_name || "")}" placeholder="שם">
@@ -109,8 +110,8 @@
           ${editors.map((d) => `<li class="adm-duty-row"><input class="adm-name" data-ed-name="${esc(d.email)}" value="${esc(d.display_name || "")}" placeholder="שם">
             <input class="adm-name adm-phone" type="tel" dir="ltr" data-ed-phone="${esc(d.email)}" value="${esc(d.phone ? fmtPhone(normPhone(d.phone)) : "")}" placeholder="טלפון">
             <input class="adm-name adm-email" type="email" dir="ltr" data-ed-email="${esc(d.email)}" value="${esc(d.email)}" aria-label="מייל">
-            ${roleSel(d.email, "editor", "data-ed-role")} ${roleChecks(d.email, d.roles, "data-ed-roles")} <button class="link-btn" data-ed-del="${esc(d.email)}">הסרה</button></li>`).join("")}</ul>
-        <form class="adm-form" id="adm-add">${namesReady ? `<input name="name" required placeholder="שם"><input name="phone" type="tel" required dir="ltr" placeholder="טלפון (חובה)">` : ""}<input name="email" type="email" required dir="ltr" placeholder="name@gmail.com">${editorsReady ? `<select name="role" class="adm-role" aria-label="תפקיד"><option value="admin">מנהל/ת</option><option value="editor">הרשאות:</option></select> ${roleChecks("", ["duty"], "data-new-roles")}` : ""}<button class="adm-btn" type="submit">הוספה</button></form>`;
+            ${roleSel(d.email, roleKey(d.roles), "data-ed-role")} <button class="link-btn" data-ed-del="${esc(d.email)}">הסרה</button></li>`).join("")}</ul>
+        <form class="adm-form" id="adm-add">${namesReady ? `<input name="name" required placeholder="שם"><input name="phone" type="tel" required dir="ltr" placeholder="טלפון (חובה)">` : ""}<input name="email" type="email" required dir="ltr" placeholder="name@gmail.com">${editorsReady ? roleSel("", "admin", 'name="role" data-new-role') : ""}<button class="adm-btn" type="submit">הוספה</button></form>`;
     }
     // an admin's phone also goes on the entry list (so it shows with its entries); an existing row stays as it is
     async function adminPhoneToList(phone, name) {
@@ -123,9 +124,8 @@
       const f = new FormData(e.target), email = f.get("email").trim().toLowerCase(), name = (f.get("name") || "").trim();
       const phone = normPhone(f.get("phone") || "");
       if (namesReady && (phone.length < 9 || phone.length > 12)) { toast("צריך מספר טלפון תקין למנהל/ת"); return; }
-      if (f.get("role") === "editor") {
-        const roles = [...e.target.querySelectorAll("[data-new-roles]:checked")].map((c) => c.value);
-        if (!roles.length) { toast("צריך לסמן לפחות הרשאה אחת"); return; }
+      if (editorsReady && f.get("role") !== "admin") {
+        const roles = f.get("role").split(",");
         const { error } = await sb.from("duty_editors").upsert({ email, display_name: name || null, phone: phone || null, ...(rolesReady ? { roles } : {}) }, { onConflict: "email" });
         toast(error ? "ההוספה נכשלה" : `${name || email} נוסף/ה (${roles.map((r) => ROLES.find((x) => x[0] === r)[1]).join(", ")})`);
         await loadAdmins(); renderAdmins(); return;
@@ -168,22 +168,19 @@
     let started = false;
     document.addEventListener("change", async (e) => {
       const ar = e.target.closest("[data-adm-role]"), er = e.target.closest("[data-ed-role]");
-      const rc = e.target.closest("[data-ed-roles]");
-      if (rc) {
-        // tick / untick a role of an editor (at least one stays)
-        const d = editors.find((x) => x.email === rc.dataset.edRoles) || {};
-        const roles = [...document.querySelectorAll(`[data-ed-roles="${CSS.escape(d.email)}"]:checked`)].map((c) => c.value);
-        if (!roles.length) { rc.checked = true; toast("צריך לפחות הרשאה אחת. כדי להוציא לגמרי — הסרה"); return; }
-        const { error } = await sb.from("duty_editors").update({ roles }).eq("email", d.email);
+      if (er && er.value !== "admin") {
+        // editor: change between תורניות / אסיפות שבת / both
+        const { error } = await sb.from("duty_editors").update({ roles: er.value.split(",") }).eq("email", er.dataset.edRole);
         toast(error ? "השינוי נכשל" : "ההרשאות עודכנו"); await loadAdmins(); renderAdmins(); return;
       }
-      if (ar && ar.value === "editor") {
-        // admin → editor with the "תורניות" role (keeps name and phone; more roles can be ticked after)
+      if (ar && ar.value !== "admin") {
+        // admin → editor with the chosen roles (keeps name and phone)
         const a = admins.find((x) => x.email === ar.dataset.admRole) || {};
-        if (!confirm(`${a.display_name || a.email} יאבד/תאבד את הרשאת הניהול ויקבל/תקבל רק הרשאת "תורניות" (אפשר לסמן עוד אחר כך). להמשיך?`)) { ar.value = "admin"; return; }
-        let { error } = await sb.from("duty_editors").upsert({ email: a.email, display_name: a.display_name || null, phone: a.phone || null }, { onConflict: "email" });
+        const label = ROLE_OPTS.find((o) => o[0] === ar.value)[1];
+        if (!confirm(`${a.display_name || a.email} יאבד/תאבד את הרשאת הניהול ויקבל/תקבל רק "${label}". להמשיך?`)) { ar.value = "admin"; return; }
+        let { error } = await sb.from("duty_editors").upsert({ email: a.email, display_name: a.display_name || null, phone: a.phone || null, ...(rolesReady ? { roles: ar.value.split(",") } : {}) }, { onConflict: "email" });
         if (!error) ({ error } = await sb.from("allowed_users").update({ is_admin: false }).eq("email", a.email));
-        toast(error ? "השינוי נכשל" : "עודכן: הרשאת תורניות"); await loadAdmins(); renderAdmins(); return;
+        toast(error ? "השינוי נכשל" : `עודכן: ${label}`); await loadAdmins(); renderAdmins(); return;
       }
       if (er && er.value === "admin") {
         // duty only → admin
