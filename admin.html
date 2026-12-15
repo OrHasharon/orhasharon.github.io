@@ -24,12 +24,11 @@
   </header>
   <main class="wrap adm">
     <p id="adm-status" class="adm-hint">טוען…</p>
-    <!-- after signing in: "משתמשים" (entries, site access, admins), "אסיפות שבת" (edit dates + places; latest change vs the Drive sheet wins) and "תורניות" (duty reminders) and "שיבוצים" (the roster editor, duty-roster.js) -->
+    <!-- after signing in: "משתמשים" (entries, site access, admins), "אסיפות שבת" (edit dates + places; latest change vs the Drive sheet wins) and "תורניות" (the roster editor duty-roster.js on top, then teams/phones + reminders) -->
     <nav class="tabs adm-tabs" role="tablist" hidden>
       <button role="tab" data-adm-tab="users" aria-selected="true">משתמשים</button>
       <button role="tab" data-adm-tab="meetings" aria-selected="false">אסיפות שבת</button>
       <button role="tab" data-adm-tab="duty" aria-selected="false">תורניות</button>
-      <button role="tab" data-adm-tab="roster" aria-selected="false">שיבוצים</button>
     </nav>
     <div id="sa-report" class="sa-report" hidden></div>
     <section id="sa-views" class="adm-box" hidden></section>
@@ -40,8 +39,8 @@
     </div>
     <section id="site-access" class="adm-box" hidden></section>
     <section id="adm-meetings" class="adm-box" hidden></section>
-    <section id="adm-duty" class="adm-box" hidden></section>
     <section id="adm-roster" class="adm-box" hidden></section>
+    <section id="adm-duty" class="adm-box" hidden></section>
     <section id="adm-admins" class="adm-box" hidden></section>
   </main>
   <div id="adm-toast" class="adm-toast" hidden></div>
@@ -49,8 +48,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="site-access.js?v=10"></script>
   <script src="schedule.js?v=43"></script>
-  <script src="duty-roster.js?v=1"></script>
-  <script src="admin-duty.js?v=10"></script>
+  <script src="duty-roster.js?v=2"></script>
+  <script src="admin-duty.js?v=12"></script>
   <script>
     const sb = window.supabase.createClient("https://pualpwrkztjzhgpaqudm.supabase.co", "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9", { db: { schema: "or_hasharon_worship" } });
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,7 +86,7 @@
       editorsReady = !ed.error; editors = (ed.data || []).map((d) => ({ ...d, roles: d.roles || ["duty"] }));
     }
     // role: "admin" = everything; otherwise "הרשאות" = one or more roles (duty_editors.roles, editor_roles.sql):
-    //   duty = "תורניות" (the תורניות + שיבוצים tabs), meetings = "אסיפות שבת". No team-site access, no admin rights.
+    //   duty = "תורניות" (the תורניות tab: roster + phones), meetings = "אסיפות שבת". No team-site access, no admin rights.
     let editors = [], editorsReady = false, rolesReady = false;
     const ROLES = [["duty", "תורניות"], ["meetings", "אסיפות שבת"]];
     // one list: מנהל/ת, or the editor roles — alone or together (value "duty,meetings")
@@ -101,7 +100,7 @@
       $("adm-admins").innerHTML = `<h2>מנהלים</h2>
         <p class="adm-hint">מנהלים נכנסים כאן עם Gmail, ונכנסים לאתר גם עם מספר הטלפון שלהם. השמות מופיעים למי שהמספר שלו לא ברשימה: "נא פנה לאדמין: …".</p>
         ${namesReady ? "" : `<p class="db-warning">כדי לשמור שם וטלפון למנהלים, צריך להריץ ב-Supabase את <b dir="ltr">site_admins.sql</b>.</p>`}
-        ${editorsReady ? `<p class="adm-hint"><b>תורניות</b> / <b>אסיפות שבת</b>: נכנס/ת כאן עם Gmail ורואה רק את הלשוניות האלה (בלי גישה לאתר הצוות ולשאר הניהול). <b>תורניות</b> = תורניות ושיבוצים. <b>אסיפות שבת</b> = תאריכים ומיקומים.</p>` : `<p class="db-warning">כדי להוסיף הרשאות, צריך להריץ ב-Supabase את <b dir="ltr">duty_editors.sql</b>.</p>`}
+        ${editorsReady ? `<p class="adm-hint"><b>תורניות</b> / <b>אסיפות שבת</b>: נכנס/ת כאן עם Gmail ורואה רק את הלשוניות האלה (בלי גישה לאתר הצוות ולשאר הניהול). <b>תורניות</b> = שיבוץ התורנים, הטלפונים והורדת PDF/שקופית. <b>אסיפות שבת</b> = תאריכים ומיקומים.</p>` : `<p class="db-warning">כדי להוסיף הרשאות, צריך להריץ ב-Supabase את <b dir="ltr">duty_editors.sql</b>.</p>`}
         ${editorsReady && !rolesReady ? `<p class="db-warning">כדי לתת הרשאת "אסיפות שבת", צריך להריץ ב-Supabase את <b dir="ltr">editor_roles.sql</b>.</p>` : ""}
         ${missing.length ? `<p class="sa-alert" role="alert">⚠ חסר מספר טלפון ל: ${missing.map((a) => esc(a.display_name || a.email)).join(", ")}</p>` : ""}
         <ul class="adm-list">${admins.map((a) => `<li>${namesReady ? `<input class="adm-name" data-adm-name="${esc(a.email)}" value="${esc(a.display_name || "")}" placeholder="שם">
@@ -153,14 +152,15 @@
     });
 
     // tabs: which sections each one shows (the last tab is remembered on this device)
-    const ADM_TABS = { users: ["sa-report", "sa-views", "site-access", "adm-admins"], meetings: ["adm-meetings"], duty: ["adm-duty"], roster: ["adm-roster"] };
+    const ADM_TABS = { users: ["sa-report", "sa-views", "site-access", "adm-admins"], meetings: ["adm-meetings"], duty: ["adm-roster", "adm-duty"] };   // תורניות = the roster (dates, teams, PDF) + teams' phones
     function showAdmTab(tab) {
+      if (tab === "roster") tab = "duty";   // the old "שיבוצים" tab is now part of "תורניות"
       if (!ADM_TABS[tab]) tab = Object.keys(ADM_TABS)[0];
       for (const [k, ids] of Object.entries(ADM_TABS)) for (const id of ids) $(id).hidden = k !== tab;
       document.querySelectorAll("[data-adm-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.admTab === tab));
       store("oh-admin-tab", tab);
       if (tab === "meetings" && user) renderMeetingsAdmin();                 // dates + places, from the Drive sheet (admin-duty.js)
-      if (tab === "roster" && user) renderRosterAdmin();                     // the roster editor (admin-duty.js → duty-roster.js)
+      if (tab === "duty" && user) renderRosterAdmin();                     // the roster editor (admin-duty.js → duty-roster.js)
       if (tab === "duty" && user && !dutyAdm.loaded) renderDuty();           // after a roster change
     }
     document.addEventListener("click", (e) => { const b = e.target.closest("[data-adm-tab]"); if (b) showAdmTab(b.dataset.admTab); });
@@ -254,7 +254,7 @@
         roles = Array.isArray(roles) ? roles : [];
         if (roles.length) {
           // an editor: only the tabs of their roles (no entry to the site without a phone, no other admin parts)
-          const mine = { duty: roles.includes("duty"), roster: roles.includes("duty"), meetings: roles.includes("meetings") };
+          const mine = { duty: roles.includes("duty"), meetings: roles.includes("meetings") };
           $("adm-status").innerHTML = `מחובר/ת כ-<b dir="ltr">${esc(user.email)}</b> · ${[mine.duty && "תורניות", mine.meetings && "אסיפות שבת"].filter(Boolean).join(" · ")}`;
           if (from === "site" || new URLSearchParams(location.search).has("login")) history.replaceState(null, "", "/admin.html");
           document.querySelector(".adm-tabs").hidden = false;

@@ -46,9 +46,9 @@ const dutyName = (phone) => (siteAcc.phones || []).find((p) => p.phone === phone
 
 function renderDuty() {
   const el = $("adm-duty");
-  if (!dutyAdm.loaded) { el.innerHTML = `<h2>תורנות</h2><p class="adm-hint">טוען…</p>`; dutyLoad().then(renderDuty); return; }
+  if (!dutyAdm.loaded) { el.innerHTML = `<h2>טלפונים ותזכורות</h2><p class="adm-hint">טוען…</p>`; dutyLoad().then(renderDuty); return; }
   if (dutyAdm.missing) {
-    el.innerHTML = `<h2>תורנות</h2><p class="db-warning">כדי לשייך טלפונים לצוותים, לשלוח תזכורות ולאפשר החלפות, צריך להריץ ב-Supabase את <b dir="ltr">duty.sql</b>.</p>`;
+    el.innerHTML = `<h2>טלפונים ותזכורות</h2><p class="db-warning">כדי לשייך טלפונים לצוותים, לשלוח תזכורות ולאפשר החלפות, צריך להריץ ב-Supabase את <b dir="ltr">duty.sql</b>.</p>`;
     return;
   }
   const inRoster = new Set(dutyAdm.meetings.flatMap((m) => dutyTeams(m.duty)));
@@ -86,7 +86,7 @@ function renderDuty() {
   const swapRow = (s) => `<li><span>${s.from_date.slice(8, 10)}/${s.from_date.slice(5, 7)} ${esc(s.from_team)} ⇄ ${s.to_date.slice(8, 10)}/${s.to_date.slice(5, 7)} ${esc(s.to_team)}</span>
     <small>${{ pending: "ממתינה לאישור", approved: "אושרה ✓", declined: "נדחתה", cancelled: "בוטלה" }[s.status]} · ${esc(s.req_name || "")}</small>
     ${s.status === "approved" || s.status === "pending" ? `<button class="link-btn" data-duty-cancel="${s.id}">ביטול</button>` : ""}</li>`;
-  el.innerHTML = `<h2>תורנות</h2>
+  el.innerHTML = `<h2>טלפונים ותזכורות</h2>
     <p class="adm-hint">כל יום ראשון ב-10:00 מיכל מקבלת בוואטסאפ לינק לעמוד שליחה, ומשם שולחת לתורנים של השבוע מהוואטסאפ שלה, בלחיצה לכל אחד. לכל צוות צריך לשייך את הטלפונים שלו — פעם אחת.</p>
     ${unmapped.length ? `<p class="sa-alert" role="alert">⚠ בלי טלפון (לא יקבלו תזכורת ולא יוכלו להתחלף): ${unmapped.map(esc).join(", ")}</p>` : ""}
     <h3>צוותים וטלפונים</h3>
@@ -142,13 +142,13 @@ document.addEventListener("change", (e) => {
   const n = s.dataset.dutyPick; dutySave(n, [...new Set([...(dutyAdm.teams[n] || []), s.value])]);
 });
 
-// "שיבוצים" tab: the same roster editor as Michal's page (duty-roster.js), saving straight to duty_roster
+// "תורניות" tab, top part: the same roster editor as Michal's page (duty-roster.js), saving straight to duty_roster
 // (RLS: admins + duty contributors — duty.sql / duty_editors.sql). Teams come from duty_teams.
 let rosterEd = null;
 function renderRosterAdmin() {
   const el = $("adm-roster");
   if (!rosterEd) {
-    el.innerHTML = `<h2>שיבוצים</h2>
+    el.innerHTML = `<h2>שיבוץ התורנויות</h2>
       <p class="adm-hint">השיבוץ שמופיע באתר. כל שינוי נשמר מיד ומופיע לכולם. מיכל עורכת את אותו שיבוץ מהלינק שלה.</p>
       <div id="adm-roster-box"><p class="adm-hint">טוען…</p></div>`;
     rosterEd = dutyRosterEditor($("adm-roster-box"), {
@@ -161,8 +161,9 @@ function renderRosterAdmin() {
         if (error) throw error;
         return (data || []).map((t) => ({ name: t.name, phones: (t.phones || []).length })).sort((a, b) => a.name.localeCompare(b.name, "he"));
       },
-      teamsHint: `צוות חדש מקבל טלפונים בלשונית "תורניות" → צוותים וטלפונים.`,
-      onSaved: () => { dutyAdm.loaded = false; },   // the duty tab reloads with the new roster
+      teamsHint: `צוות חדש מקבל טלפונים למטה, ב"צוותים וטלפונים".`,
+      onSaved: () => { dutyAdm.loaded = false; },
+      noAdd: true,   // new meetings: the "אסיפות שבת" tab   // the duty tab reloads with the new roster
     });
   }
   rosterEd.reload();
@@ -170,7 +171,7 @@ function renderRosterAdmin() {
 
 // Admin → "אסיפות שבת": the coming meetings — change a date or place, add or delete a meeting. Saved in duty_roster
 // (same table as "שיבוצים"), and an edit here beats the Google Drive sheet for that date until the sheet changes
-// that date again — the latest change wins (schedule.js → sheetAllows). Duty teams stay in "שיבוצים".
+// that date again — the latest change wins (schedule.js → sheetAllows). Duty teams are set in "תורניות".
 const MEET_PLACES = ["כפר הבפטיסטים, צ׳אפל", "כפר הבפטיסטים, אוהל גדול", "משמר השרון"];
 const MEET_KINDS = ["אסיפה", "קבלת שבת"];
 const meetAdm = { list: [], places: [...MEET_PLACES], kinds: [...MEET_KINDS], busy: false };
@@ -216,7 +217,7 @@ function drawMeetings() {
       <td class="adm-hint">${esc(m.duty || "טרם שובץ")}</td>
       <td><button class="link-btn" data-meet-del aria-label="מחיקת האסיפה של ${m.dateText.slice(0, 5)}">מחיקה</button></td></tr>`).join("");
   el.innerHTML = `<h2>אסיפות שבת</h2>
-    <p class="adm-hint">כל שינוי כאן נשמר מיד ומופיע באתר. גם הקובץ בגוגל דרייב משנה את הלוח: השינוי האחרון קובע, בין אם נעשה כאן ובין אם בקובץ. את התורנות משנים בלשונית "שיבוצים".</p>
+    <p class="adm-hint">כל שינוי כאן נשמר מיד ומופיע באתר. גם הקובץ בגוגל דרייב משנה את הלוח: השינוי האחרון קובע, בין אם נעשה כאן ובין אם בקובץ. את התורנות משנים בלשונית "תורניות".</p>
     <form class="duty-new meet-new" data-meet-new>
       <label>תאריך <input type="date" name="date" required></label>
       <label>מפגש ${kindSelect("אסיפה", 'name="kind"')}</label>
