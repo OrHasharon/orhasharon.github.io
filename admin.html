@@ -46,7 +46,7 @@
   <div id="adm-toast" class="adm-toast" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <script src="site-access.js?v=10"></script>
+  <script src="site-access.js?v=11"></script>
   <script src="schedule.js?v=43"></script>
   <script src="duty-roster.js?v=2"></script>
   <script src="admin-duty.js?v=13"></script>
@@ -73,7 +73,7 @@
     // each admin: Gmail (signs in here) + name (shown on the entry screen's "נא פנה לאדמין") + phone (required: enters the
     // site by phone too; it's also put on the entry list). Names/phones need site_admins.sql; until then only e-mails.
     let admins = [], namesReady = false;
-    let siteAdminPhones = new Set(); // site-access.js leaves these out of the "more than one device" report
+    let siteAdminPhones = new Set(); let siteStaffPhones = new Set(); // editors (תורניות / אסיפות שבת): hidden from the entry list too // site-access.js leaves these out of the "more than one device" report
     async function loadAdmins() {
       let { data, error } = await sb.from("allowed_users").select("email, is_admin, display_name, phone").eq("is_admin", true).order("email");
       namesReady = !error;
@@ -84,6 +84,7 @@
       rolesReady = !ed.error;
       if (ed.error) ed = await sb.from("duty_editors").select("email, display_name, phone").order("email");
       editorsReady = !ed.error; editors = (ed.data || []).map((d) => ({ ...d, roles: d.roles || ["duty"] }));
+      siteStaffPhones = new Set(editors.map((d) => normPhone(d.phone)).filter((p) => p.length >= 9));
     }
     // role: "admin" = everything; otherwise "הרשאות" = one or more roles (duty_editors.roles, editor_roles.sql):
     //   duty = "תורניות" (the תורניות tab: roster + phones), meetings = "אסיפות שבת". No team-site access, no admin rights.

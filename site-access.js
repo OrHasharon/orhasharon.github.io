@@ -85,16 +85,21 @@ async function renderSiteAccess() {
   const report = document.getElementById("sa-report");
   if (report) report.innerHTML = reportHtml + chartsHtml(siteAcc.logs.filter((r) => r.ok && !isAdminPhone(r.phone)), nameOf,
     siteAcc.views.filter((r) => !isAdminPhone(r.phone)));
+  // everyone on the "מנהלים" list (admins + editors: siteStaffPhones from admin.html) isn't shown here: they enter with Gmail. Their phone row stays, so they can still enter
+  // by phone, and team phones can still be picked from it (siteAcc.phones is used by the duty tab).
+  const isStaff = (ph) => isAdminPhone(ph) || (typeof siteStaffPhones !== "undefined" && siteStaffPhones.has(ph));
+  const shown = siteAcc.phones.filter((p) => !isStaff(p.phone));
   const q = (...parts) => esc(parts.join(" ").toLowerCase() + " " + parts.map((x) => String(x || "").replace(/\D/g, "")).join(" "));
   el.innerHTML = `<h2>כניסה לאתר הקהילה בטלפון</h2>
     <p class="hint">רק מספרים שברשימה נכנסים לאתר. מכשיר שנכנס נזכר, ונבדק שוב בכל ביקור: מספר שיוסר ננעל בביקור הבא.
     דפדפן לא חושף את דגם המחשב (למשל Lenovo), אז נרשמים מערכת ההפעלה, הדפדפן, גודל המסך, דגם הטלפון כשאפשר (למשל Samsung Galaxy), מזהה קצר של המכשיר (#…) וכתובת ה-IP.</p>
     ${siteAcc.err ? `<p class="db-warning">${esc(siteAcc.err)}</p>` : ""}
     ${report ? "" : reportHtml}
+    ${shown.length < siteAcc.phones.length ? `<p class="hint">מי שברשימת המנהלים (מנהלים, תורניות, אסיפות שבת) לא מופיע כאן.</p>` : ""}
     <input type="search" class="sa-search" id="sa-search" placeholder="🔍 חיפוש לפי שם או מספר" value="${esc(siteAcc.q || "")}">
     <form class="add-user sa-add"><input name="name" required placeholder="שם"><input name="phone" type="tel" required dir="ltr" placeholder="050-0000000"><button class="btn" type="submit">הוספת מספר</button></form>
     <div class="duty-table users-table"><table><thead><tr><th>שם</th><th>טלפון</th><th>כניסה אחרונה</th><th>מכשירים</th><th></th></tr></thead><tbody>
-    ${siteAcc.phones.length ? siteAcc.phones.map((p) => { const g = ok.get(p.phone); return `<tr data-q="${q(p.name, p.phone)}"${g && flagged(g) && !isAdminPhone(p.phone) ? ' class="sa-multi"' : ""}>
+    ${shown.length ? shown.map((p) => { const g = ok.get(p.phone); return `<tr data-q="${q(p.name, p.phone)}"${g && flagged(g) && !isAdminPhone(p.phone) ? ' class="sa-multi"' : ""}>
       <td><input class="sa-name" data-sa-name="${esc(p.phone)}" value="${esc(p.name)}"></td>
       <td dir="ltr" class="sa-nw">${esc(fmtPhone(p.phone))}</td>
       <td>${g ? fmtWhen(g.last) : "עוד לא נכנס/ה"}</td>
