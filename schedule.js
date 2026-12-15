@@ -52,15 +52,23 @@ function parseSheet(text) {
 
 const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// duty.json (the latest table Uriya sent) wins over the sheet for place, duty and notes, and adds later dates
+// THE GOOGLE DRIVE SHEET WINS (Uriya, 2026-12-15): up to its last date it alone decides which meetings exist,
+// their day and place. duty.json and the site roster only add duty/notes/kind to those dates, a more detailed place
+// ("כפר הבפטיסטים, צ׳אפל" for the sheet's "כפר הבפטיסטים"), and dates after the sheet's last one.
+// No sheet (fetch failed) → no limit, as before.
+let sheetLast = null;
+const sheetAllows = (iso) => !sheetLast || iso > sheetLast;
+const refinesPlace = (sheetPlace, place) => !sheetPlace || (place || "").startsWith(sheetPlace);
+
 function mergeMeetings(sheet, roster) {
   const byDate = new Map(sheet.map((m) => [isoDate(m.date), m]));
+  sheetLast = sheet.length ? [...byDate.keys()].sort().pop() : null;
   for (const r of roster) {
     const [y, mo, d] = r.date.split("-").map(Number);
     const date = new Date(y, mo - 1, d);
     const m = byDate.get(isoDate(date));
-    if (m) { if (r.duty) m.duty = r.duty; if (r.place) m.place = r.place; if (r.notes !== undefined) m.notes = r.notes; if (r.kind) m.kind = r.kind; }
-    else byDate.set(isoDate(date), { duty: r.duty, notes: r.notes || "", place: r.place, day: r.day, kind: r.kind, date });
+    if (m) { if (r.duty) m.duty = r.duty; if (r.place && refinesPlace(m.place, r.place)) m.place = r.place; if (r.notes !== undefined) m.notes = r.notes; if (r.kind) m.kind = r.kind; }
+    else if (sheetAllows(isoDate(date))) byDate.set(isoDate(date), { duty: r.duty, notes: r.notes || "", place: r.place, day: r.day, kind: r.kind, date });
   }
   return [...byDate.values()].sort((a, b) => a.date - b.date).map((m) => ({
     ...m,
@@ -100,16 +108,18 @@ const withDates = (m) => ({ ...m, iso: isoDate(m.date),
 function applyRoster(ms, rows) {
   const by = new Map(ms.map((m) => [m.iso, m]));
   for (const r of rows) {
-    if (r.deleted) { by.delete(r.meeting_date); continue; }
+    const free = sheetAllows(r.meeting_date);   // false = the Drive sheet owns this date
+    if (r.deleted) { if (free) by.delete(r.meeting_date); continue; }
     let m = by.get(r.meeting_date);
+    if (!m && !free) continue;                  // a date the sheet doesn't have (moved/cancelled there)
     if (!m) {
       const [y, mo, d] = r.meeting_date.split("-").map(Number);
       const date = new Date(y, mo - 1, d);
       m = withDates({ duty: "", notes: "", place: "", day: HE_DAYS[date.getDay()], date });
       by.set(m.iso, m);
     }
-    if (r.day) m.day = r.day;
-    if (r.place != null) m.place = r.place;
+    if (r.day && free) m.day = r.day;
+    if (r.place != null && (free || refinesPlace(m.place, r.place))) m.place = r.place;
     if (r.duty != null) m.duty = r.duty;
     if (r.notes != null) m.notes = r.notes;
     if (r.kind != null) { if (r.kind) m.kind = r.kind; else delete m.kind; }
