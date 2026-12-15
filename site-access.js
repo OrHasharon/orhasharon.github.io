@@ -103,7 +103,7 @@ async function renderSiteAccess() {
       <td><input class="sa-name" data-sa-name="${esc(p.phone)}" value="${esc(p.name)}"></td>
       <td dir="ltr" class="sa-nw">${esc(fmtPhone(p.phone))}</td>
       <td>${g ? fmtWhen(g.last) : "עוד לא נכנס/ה"}</td>
-      <td>${g ? `<details${g.devices.size > 1 ? " open" : ""}><summary>${flagged(g) ? "⚠ " : g.devices.size > 1 ? "✓ " : ""}${g.devices.size} ${g.devices.size === 1 ? "מכשיר" : "מכשירים"}</summary>${devList(g)}</details>` : "—"}</td>
+      <td>${g ? `<details><summary>${flagged(g) ? "⚠ " : g.devices.size > 1 ? "✓ " : ""}${g.devices.size} ${g.devices.size === 1 ? "מכשיר" : "מכשירים"}</summary>${devList(g)}</details>` : "—"}</td>
       <td><button class="link-btn" data-sa-del="${esc(p.phone)}">הסרה</button></td></tr>`; }).join("") : `<tr><td colspan="5">אין עדיין מספרים. הוסיפו את הראשון למעלה.</td></tr>`}
     </tbody></table></div>
     <h3>ניסיונות כניסה עם מספרים שלא ברשימה</h3>
