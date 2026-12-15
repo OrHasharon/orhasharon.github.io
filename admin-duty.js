@@ -208,10 +208,15 @@ function kindSelect(cur, attr) {
   return `<select ${attr} aria-label="סוג המפגש">${opts.map((k) => `<option${k === cur ? " selected" : ""}>${esc(k)}</option>`).join("")}<option value="__new">+ סוג חדש…</option></select>`;
 }
 
+// a date field shown as DD/MM/YYYY whatever the browser's language; a click opens the browser's calendar
+const dmy = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "DD/MM/YYYY";
+const dateField = (iso, attr) => `<span class="meet-date" role="button" tabindex="0" aria-label="תאריך ${dmy(iso)}"><span class="meet-date-text${iso ? "" : " empty"}">${dmy(iso)}</span> 📅
+  <input type="date" ${attr} value="${iso || ""}" tabindex="-1" aria-hidden="true"></span>`;
+
 function drawMeetings() {
   const el = $("adm-meetings");
   const rows = meetAdm.list.map((m) => `<tr data-meet="${m.iso}">
-      <td><input type="date" value="${m.iso}" data-meet-date aria-label="תאריך"></td>
+      <td>${dateField(m.iso, "data-meet-date")}</td>
       <td>${esc(m.day)}</td><td>${kindSelect(meetingKind(m), "data-meet-kind")}</td>
       <td>${placeSelect(m.place, "data-meet-place")}</td>
       <td class="adm-hint">${esc(m.duty || "טרם שובץ")}</td>
@@ -219,7 +224,7 @@ function drawMeetings() {
   el.innerHTML = `<h2>אסיפות שבת</h2>
     <p class="adm-hint">כל שינוי כאן נשמר מיד ומופיע באתר. גם הקובץ בגוגל דרייב משנה את הלוח: השינוי האחרון קובע, בין אם נעשה כאן ובין אם בקובץ. את התורנות משנים בלשונית "תורניות".</p>
     <form class="duty-new meet-new" data-meet-new>
-      <label>תאריך <input type="date" name="date" required></label>
+      <label>תאריך ${dateField("", 'name="date" required')}</label>
       <label>מפגש ${kindSelect("אסיפה", 'name="kind"')}</label>
       <label>מיקום ${placeSelect(MEET_PLACES[0], 'name="place"')}</label>
       <button class="adm-btn">+ הוספת אסיפה</button>
@@ -248,6 +253,10 @@ document.addEventListener("change", async (e) => {
   if (newForm && e.target.name === "place" && e.target.value === "__new") {
     const p = meetNewPlace(); const v = p || MEET_PLACES[0];
     e.target.outerHTML = placeSelect(v, 'name="place"'); return;
+  }
+  if (newForm && e.target.name === "date") {
+    const t = e.target.closest(".meet-date").querySelector(".meet-date-text");
+    t.textContent = dmy(e.target.value); t.classList.toggle("empty", !e.target.value); return;
   }
   if (newForm && e.target.name === "kind" && e.target.value === "__new") {
     const k = meetNewKind();
@@ -278,7 +287,11 @@ document.addEventListener("change", async (e) => {
     }
   }
 });
+function openDate(w) { const i = w.querySelector("input[type=date]"); try { i.showPicker(); } catch { i.focus(); } }
+document.addEventListener("keydown", (e) => { const w = e.target.closest?.("#adm-meetings .meet-date"); if (w && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDate(w); } });
 document.addEventListener("click", async (e) => {
+  const w = e.target.closest("#adm-meetings .meet-date");
+  if (w) { openDate(w); return; }
   const b = e.target.closest("#adm-meetings [data-meet-del]");
   if (!b) return;
   const m = meetAdm.list.find((x) => x.iso === b.closest("[data-meet]").dataset.meet);
