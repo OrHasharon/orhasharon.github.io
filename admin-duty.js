@@ -170,7 +170,8 @@ function renderRosterAdmin() {
 // (same table as "שיבוצים"), and an edit here beats the Google Drive sheet for that date until the sheet changes
 // that date again — the latest change wins (schedule.js → sheetAllows). Duty teams stay in "שיבוצים".
 const MEET_PLACES = ["כפר הבפטיסטים, צ׳אפל", "כפר הבפטיסטים, אוהל גדול", "משמר השרון"];
-const meetAdm = { list: [], places: [...MEET_PLACES], busy: false };
+const MEET_KINDS = ["אסיפה", "קבלת שבת"];
+const meetAdm = { list: [], places: [...MEET_PLACES], kinds: [...MEET_KINDS], busy: false };
 
 async function meetSave(row) {
   const { error } = await sb.from("duty_roster").upsert({ ...row, updated_at: new Date().toISOString(), updated_by: (user && user.email) || "admin" });
@@ -183,10 +184,12 @@ const meetRow = (m, extra = {}) => ({ meeting_date: m.iso, day: m.day, place: m.
 function renderMeetingsAdmin() {
   const el = $("adm-meetings");
   if (!el.innerHTML) el.innerHTML = `<h2>אסיפות שבת</h2><p class="adm-hint">טוען…</p>`;
-  Promise.all([loadMeetings().catch(() => []), sb.from("duty_roster").select("place")]).then(([ms, r]) => {
+  Promise.all([loadMeetings().catch(() => []), sb.from("duty_roster").select("place, kind")]).then(([ms, r]) => {
     meetAdm.list = upcomingMeetings(ms);
     const used = [...ms.map((m) => m.place), ...((r && r.data) || []).map((x) => x.place)].filter(Boolean);
     meetAdm.places = [...new Set([...MEET_PLACES, ...meetAdm.places, ...used])];
+    const kinds = [...ms.map((m) => m.kind), ...((r && r.data) || []).map((x) => x.kind)].filter(Boolean);
+    meetAdm.kinds = [...new Set([...MEET_KINDS, ...meetAdm.kinds, ...kinds])];
     drawMeetings();
   });
 }
@@ -196,11 +199,17 @@ function placeSelect(cur, attr) {
   return `<select ${attr} aria-label="מיקום">${opts.map((p) => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}<option value="__new">+ מיקום חדש…</option></select>`;
 }
 
+// the meeting kind: chosen from the list; the day's own kind (שבת = אסיפה, שישי = קבלת שבת) is saved as "" so it follows the day
+function kindSelect(cur, attr) {
+  const opts = [...new Set([...meetAdm.kinds, ...(cur ? [cur] : [])])];
+  return `<select ${attr} aria-label="סוג המפגש">${opts.map((k) => `<option${k === cur ? " selected" : ""}>${esc(k)}</option>`).join("")}<option value="__new">+ סוג חדש…</option></select>`;
+}
+
 function drawMeetings() {
   const el = $("adm-meetings");
   const rows = meetAdm.list.map((m) => `<tr data-meet="${m.iso}">
       <td><input type="date" value="${m.iso}" data-meet-date aria-label="תאריך"></td>
-      <td>${esc(m.day)}</td><td>${esc(meetingKind(m))}</td>
+      <td>${esc(m.day)}</td><td>${kindSelect(meetingKind(m), "data-meet-kind")}</td>
       <td>${placeSelect(m.place, "data-meet-place")}</td>
       <td class="adm-hint">${esc(m.duty || "טרם שובץ")}</td>
       <td><button class="link-btn" data-meet-del aria-label="מחיקת האסיפה של ${m.dateText.slice(0, 5)}">מחיקה</button></td></tr>`).join("");
@@ -208,6 +217,7 @@ function drawMeetings() {
     <p class="adm-hint">כל שינוי כאן נשמר מיד ומופיע באתר. גם הקובץ בגוגל דרייב משנה את הלוח: השינוי האחרון קובע, בין אם נעשה כאן ובין אם בקובץ. את התורנות משנים בלשונית "שיבוצים".</p>
     <form class="duty-new meet-new" data-meet-new>
       <label>תאריך <input type="date" name="date" required></label>
+      <label>מפגש ${kindSelect("אסיפה", 'name="kind"')}</label>
       <label>מיקום ${placeSelect(MEET_PLACES[0], 'name="place"')}</label>
       <button class="adm-btn">+ הוספת אסיפה</button>
     </form>
@@ -223,6 +233,12 @@ function meetNewPlace(sel) {
   return p;
 }
 
+function meetNewKind() {
+  const k = (prompt("סוג המפגש החדש (למשל: מסיבת חנוכה, ערב שירה)") || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (k && !meetAdm.kinds.includes(k)) meetAdm.kinds.push(k);
+  return k || null;
+}
+
 document.addEventListener("change", async (e) => {
   const tr = e.target.closest("#adm-meetings [data-meet]");
   const newForm = e.target.closest("#adm-meetings [data-meet-new]");
@@ -230,9 +246,18 @@ document.addEventListener("change", async (e) => {
     const p = meetNewPlace(); const v = p || MEET_PLACES[0];
     e.target.outerHTML = placeSelect(v, 'name="place"'); return;
   }
+  if (newForm && e.target.name === "kind" && e.target.value === "__new") {
+    const k = meetNewKind();
+    e.target.outerHTML = kindSelect(k || "אסיפה", 'name="kind"'); return;
+  }
   if (!tr) return;
   const m = meetAdm.list.find((x) => x.iso === tr.dataset.meet);
   if (!m) return;
+  if (e.target.matches("[data-meet-kind]")) {
+    let k = e.target.value;
+    if (k === "__new") { k = meetNewKind(); if (!k) { e.target.value = meetingKind(m); return; } }
+    if (await meetSave(meetRow(m, { kind: k === meetingKind({ day: m.day }) ? "" : k }))) { toast("נשמר ✓"); renderMeetingsAdmin(); }
+  }
   if (e.target.matches("[data-meet-place]")) {
     let p = e.target.value;
     if (p === "__new") { p = meetNewPlace(); if (!p) { e.target.value = m.place; return; } }
@@ -267,5 +292,6 @@ document.addEventListener("submit", async (e) => {
   if (date < today) { toast("התאריך כבר עבר"); return; }
   if (meetAdm.list.some((x) => x.iso === iso)) { toast("כבר יש אסיפה בתאריך הזה"); return; }
   const place = f.place.value === "__new" ? MEET_PLACES[0] : f.place.value;
-  if (await meetSave({ meeting_date: iso, day: HE_DAYS[date.getDay()], place, kind: "", duty: "", notes: "", deleted: false })) { toast("נוספה ✓"); renderMeetingsAdmin(); }
+  const day = HE_DAYS[date.getDay()], k = f.kind.value === "__new" ? "" : f.kind.value;
+  if (await meetSave({ meeting_date: iso, day, place, kind: k === meetingKind({ day }) ? "" : k, duty: "", notes: "", deleted: false })) { toast("נוספה ✓"); renderMeetingsAdmin(); }
 });
