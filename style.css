@@ -530,3 +530,4 @@ button.duty-chip { cursor: pointer; }
 .adm-roles label { display: inline-flex; gap: 4px; align-items: center; font-size: .88rem; white-space: nowrap; }
 #adm-meetings .meet-new input, #adm-meetings .meet-new select { height: auto; flex: none; min-height: 0; width: auto; }
 #adm-meetings .meet-new { align-items: flex-end; }
+.duty-team .duty-when { display: block; font-size: .9rem; color: var(--accent-ink); margin: 2px 0 6px; }

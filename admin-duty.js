@@ -65,6 +65,8 @@ function renderDuty() {
     const one = sug.length && sug.every((x) => x.hits.length === 1);
     return `<li class="duty-team${saved.length ? "" : " unmapped"}">
       <strong>${esc(n)}${inRoster.has(n) ? "" : ` <small class="adm-hint">(עוד לא משובץ/ת)</small> <button class="link-btn" data-duty-drop="${esc(n)}">מחיקת הצוות</button>`}</strong>
+      ${dutyAdm.meetings.filter((m) => dutyTeams(m.duty).includes(n)).map((m) =>
+        `<span class="duty-when">📅 ${esc(meetingKind(m))} · יום ${esc(m.day)} ${m.dateText.slice(0, 5)} · 📍 ${esc(m.place || "מקום יעודכן")}</span>`).join("")}
       <span class="duty-phones">${saved.map((p) => `<span class="duty-chip">${esc(dutyName(p))} <small dir="ltr">${fmtPhone(p)}</small> <button class="link-btn" data-duty-del="${esc(n)}" data-phone="${p}" aria-label="הסרה">✕</button></span>`).join("")}
         ${sugHtml}${one ? `<button class="adm-btn duty-all" data-duty-all="${esc(n)}">אישור ההתאמה</button>` : ""}</span>
       <select data-duty-pick="${esc(n)}" aria-label="הוספת טלפון ל${esc(n)}"><option value="">+ הוספה מהרשימה…</option>${(siteAcc.phones || []).map((p) => `<option value="${p.phone}">${esc(p.name || "")} · ${fmtPhone(p.phone)}</option>`).join("")}</select>
