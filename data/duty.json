@@ -1,5 +1,5 @@
 {
- "note": "Meetings + duty roster from Uriya's table (2026-11-11). Place, duty and notes here override the Google Sheet.",
+ "note": "Meetings + duty roster from Uriya's table (2026-11-11), updated per Dan's list 2026-12-15. Place, duty and notes here override the Google Sheet.",
  "meetings": [
   {
    "date": "2026-10-31",
@@ -48,31 +48,32 @@
   {
    "date": "2026-12-19",
    "day": "שבת",
-   "place": "כפר הבפטיסטים",
+   "place": "כפר הבפטיסטים, צ׳אפל",
    "duty": "מיכל ורולנד, סטיב ורחל"
   },
   {
    "date": "2026-12-26",
    "day": "שבת",
-   "place": "כפר הבפטיסטים",
+   "place": "כפר הבפטיסטים, צ׳אפל",
    "duty": "אביאל וקיריל, דן ואניה"
   },
   {
-   "date": "2027-01-01",
-   "day": "שישי",
-   "place": "משמר השרון",
-   "duty": "כולם"
+   "date": "2027-01-02",
+   "day": "שבת",
+   "place": "כפר הבפטיסטים, צ׳אפל",
+   "duty": "מרינה שפר, זוהר ושרית"
   },
   {
-   "date": "2027-01-09",
-   "day": "שבת",
-   "place": "כפר הבפטיסטים",
-   "duty": "מרינה שפר, זוהר ושרית"
+   "date": "2027-01-08",
+   "day": "שישי",
+   "place": "כפר הבפטיסטים, אוהל",
+   "duty": "כולם",
+   "kind": "קבלת שבת"
   },
   {
    "date": "2027-01-16",
    "day": "שבת",
-   "place": "כפר הבפטיסטים",
+   "place": "כפר הבפטיסטים, צ׳אפל",
    "duty": "משפחת רוז, סשה וליליאן"
   },
   {
