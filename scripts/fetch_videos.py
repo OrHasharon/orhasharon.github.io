@@ -165,8 +165,10 @@ SCHEDULE_OUT = OUT.parent / "schedule.json"
 
 
 def track_schedule():
-    # Google doesn't expose the sheet's modified time, so record when its content last changed
-    import hashlib
+    # Google doesn't expose the sheet's modified time, so record when its content last changed — overall ("changed")
+    # and per meeting date ("rows": {iso: {place, day, at}}, "removed": {iso: at}). schedule.js uses the per-date
+    # times for "the latest change wins": an edit on the site (duty_roster.updated_at) beats the sheet only if newer.
+    import csv, hashlib, io, re
 
     try:
         body = urllib.request.urlopen(SCHEDULE_CSV, timeout=30).read()
@@ -175,12 +177,35 @@ def track_schedule():
         return
     digest = hashlib.sha256(body).hexdigest()
     old = json.loads(SCHEDULE_OUT.read_text(encoding="utf-8")) if SCHEDULE_OUT.exists() else {}
-    if old.get("hash") != digest:
-        SCHEDULE_OUT.write_text(
-            json.dumps({"hash": digest, "changed": datetime.now().strftime("%Y-%m-%d")}),
-            encoding="utf-8",
-        )
-        print("schedule changed")
+    if old.get("hash") == digest and "rows" in old:
+        return
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    # first run with per-date tracking: date the existing rows to the day the sheet last changed
+    base = old.get("changed", now[:10]) + "T00:00:00+00:00" if "rows" not in old else now
+    rows = {}
+    for r in csv.reader(io.StringIO(body.decode("utf-8"))):
+        r = (r + [""] * 5)[:5]
+        m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{2,4})$", r[3].strip())
+        if not m:
+            continue
+        y = int(m[3]) + (2000 if len(m[3]) == 2 else 0)
+        iso = f"{y:04d}-{int(m[2]):02d}-{int(m[1]):02d}"
+        rows[iso] = {"place": r[2].strip(), "day": r[4].strip()}
+    prev, removed = old.get("rows", {}), dict(old.get("removed", {}))
+    for iso, r in rows.items():
+        o = prev.get(iso)
+        r["at"] = o["at"] if o and o.get("place") == r["place"] and o.get("day") == r["day"] else base
+        removed.pop(iso, None)
+    for iso in prev:
+        if iso not in rows:
+            removed[iso] = now
+    SCHEDULE_OUT.write_text(
+        json.dumps({"hash": digest, "changed": now[:10] if old.get("hash") != digest else old.get("changed", now[:10]),
+                    "tracked": old.get("tracked", base), "rows": rows, "removed": removed},
+                   ensure_ascii=False, indent=1),
+        encoding="utf-8",
+    )
+    print("schedule changed")
 
 
 def main():

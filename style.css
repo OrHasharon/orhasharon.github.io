@@ -519,3 +519,14 @@ button.duty-chip { cursor: pointer; }
   #dr-print tr:nth-child(even) td { background: #f6f3ea; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #dr-print .foot { margin-top: 6mm; font-size: 10pt; color: #666; }
 }
+
+/* admin "אסיפות" tab: place links readable on the dark box */
+#adm-meetings .duty-table a { color: var(--accent-ink); }
+#adm-meetings .meet-new { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 12px 0 16px; }
+#adm-meetings .meet-new label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+#adm-meetings input[type=date], #adm-meetings select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card, transparent); color: inherit; }
+#adm-meetings td { vertical-align: middle; }
+.adm-roles { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.adm-roles label { display: inline-flex; gap: 4px; align-items: center; font-size: .88rem; white-space: nowrap; }
+#adm-meetings .meet-new input, #adm-meetings .meet-new select { height: auto; flex: none; min-height: 0; width: auto; }
+#adm-meetings .meet-new { align-items: flex-end; }

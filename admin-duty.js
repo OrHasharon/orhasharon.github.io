@@ -165,3 +165,107 @@ function renderRosterAdmin() {
   }
   rosterEd.reload();
 }
+
+// Admin → "אסיפות שבת": the coming meetings — change a date or place, add or delete a meeting. Saved in duty_roster
+// (same table as "שיבוצים"), and an edit here beats the Google Drive sheet for that date until the sheet changes
+// that date again — the latest change wins (schedule.js → sheetAllows). Duty teams stay in "שיבוצים".
+const MEET_PLACES = ["כפר הבפטיסטים, צ׳אפל", "כפר הבפטיסטים, אוהל גדול", "משמר השרון"];
+const meetAdm = { list: [], places: [...MEET_PLACES], busy: false };
+
+async function meetSave(row) {
+  const { error } = await sb.from("duty_roster").upsert({ ...row, updated_at: new Date().toISOString(), updated_by: (user && user.email) || "admin" });
+  if (error) { toast("השמירה נכשלה"); return false; }
+  dutyAdm.loaded = false;   // the duty tab reloads with the new dates
+  return true;
+}
+const meetRow = (m, extra = {}) => ({ meeting_date: m.iso, day: m.day, place: m.place || "", kind: m.kind || "", duty: m.duty || "", notes: m.notes || "", deleted: false, ...extra });
+
+function renderMeetingsAdmin() {
+  const el = $("adm-meetings");
+  if (!el.innerHTML) el.innerHTML = `<h2>אסיפות שבת</h2><p class="adm-hint">טוען…</p>`;
+  Promise.all([loadMeetings().catch(() => []), sb.from("duty_roster").select("place")]).then(([ms, r]) => {
+    meetAdm.list = upcomingMeetings(ms);
+    const used = [...ms.map((m) => m.place), ...((r && r.data) || []).map((x) => x.place)].filter(Boolean);
+    meetAdm.places = [...new Set([...MEET_PLACES, ...meetAdm.places, ...used])];
+    drawMeetings();
+  });
+}
+
+function placeSelect(cur, attr) {
+  const opts = [...new Set([...meetAdm.places, ...(cur ? [cur] : [])])];
+  return `<select ${attr} aria-label="מיקום">${opts.map((p) => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}<option value="__new">+ מיקום חדש…</option></select>`;
+}
+
+function drawMeetings() {
+  const el = $("adm-meetings");
+  const rows = meetAdm.list.map((m) => `<tr data-meet="${m.iso}">
+      <td><input type="date" value="${m.iso}" data-meet-date aria-label="תאריך"></td>
+      <td>${esc(m.day)}</td><td>${esc(meetingKind(m))}</td>
+      <td>${placeSelect(m.place, "data-meet-place")}</td>
+      <td class="adm-hint">${esc(m.duty || "טרם שובץ")}</td>
+      <td><button class="link-btn" data-meet-del aria-label="מחיקת האסיפה של ${m.dateText.slice(0, 5)}">מחיקה</button></td></tr>`).join("");
+  el.innerHTML = `<h2>אסיפות שבת</h2>
+    <p class="adm-hint">כל שינוי כאן נשמר מיד ומופיע באתר. גם הקובץ בגוגל דרייב משנה את הלוח: השינוי האחרון קובע, בין אם נעשה כאן ובין אם בקובץ. את התורנות משנים בלשונית "שיבוצים".</p>
+    <form class="duty-new meet-new" data-meet-new>
+      <label>תאריך <input type="date" name="date" required></label>
+      <label>מיקום ${placeSelect(MEET_PLACES[0], 'name="place"')}</label>
+      <button class="adm-btn">+ הוספת אסיפה</button>
+    </form>
+    ${rows ? `<div class="duty-table"><table><thead><tr><th>תאריך</th><th>יום</th><th>מפגש</th><th>מיקום</th><th>תורנות</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}`;
+}
+
+// "+ מיקום חדש…" in any place list: ask for the name, add it to every list and select it
+function meetNewPlace(sel) {
+  const p = (prompt("שם המיקום החדש (למשל: כפר הבפטיסטים, אולם)") || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!p) return null;
+  if (!meetAdm.places.includes(p)) meetAdm.places.push(p);
+  return p;
+}
+
+document.addEventListener("change", async (e) => {
+  const tr = e.target.closest("#adm-meetings [data-meet]");
+  const newForm = e.target.closest("#adm-meetings [data-meet-new]");
+  if (newForm && e.target.name === "place" && e.target.value === "__new") {
+    const p = meetNewPlace(); const v = p || MEET_PLACES[0];
+    e.target.outerHTML = placeSelect(v, 'name="place"'); return;
+  }
+  if (!tr) return;
+  const m = meetAdm.list.find((x) => x.iso === tr.dataset.meet);
+  if (!m) return;
+  if (e.target.matches("[data-meet-place]")) {
+    let p = e.target.value;
+    if (p === "__new") { p = meetNewPlace(); if (!p) { e.target.value = m.place; return; } }
+    if (await meetSave(meetRow(m, { place: p }))) { toast("נשמר ✓"); renderMeetingsAdmin(); }
+  }
+  if (e.target.matches("[data-meet-date]")) {
+    const iso = e.target.value;
+    if (!iso || iso === m.iso) return;
+    if (meetAdm.list.some((x) => x.iso === iso)) { toast("כבר יש אסיפה בתאריך הזה"); e.target.value = m.iso; return; }
+    const [y, mo, d] = iso.split("-").map(Number);
+    const day = HE_DAYS[new Date(y, mo - 1, d).getDay()];
+    // move = the new date gets everything (place, duty, notes); the old date is hidden
+    if (await meetSave(meetRow(m, { meeting_date: iso, day, kind: day === m.day ? m.kind || "" : "" })) && await meetSave(meetRow(m, { deleted: true }))) {
+      toast(`הועבר ל-${iso.slice(8, 10)}/${iso.slice(5, 7)} ✓`); renderMeetingsAdmin();
+    }
+  }
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("#adm-meetings [data-meet-del]");
+  if (!b) return;
+  const m = meetAdm.list.find((x) => x.iso === b.closest("[data-meet]").dataset.meet);
+  if (!m || !confirm(`למחוק את האסיפה של ${m.dateText.slice(0, 5)}? היא תוסר מהאתר.`)) return;
+  if (await meetSave(meetRow(m, { deleted: true }))) { toast("נמחק"); renderMeetingsAdmin(); }
+});
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("#adm-meetings [data-meet-new]");
+  if (!f) return;
+  e.preventDefault();
+  const iso = f.date.value; if (!iso) return;
+  const [y, mo, d] = iso.split("-").map(Number);
+  const date = new Date(y, mo - 1, d), today = new Date(); today.setHours(0, 0, 0, 0);
+  if (date < today) { toast("התאריך כבר עבר"); return; }
+  if (meetAdm.list.some((x) => x.iso === iso)) { toast("כבר יש אסיפה בתאריך הזה"); return; }
+  const place = f.place.value === "__new" ? MEET_PLACES[0] : f.place.value;
+  if (await meetSave({ meeting_date: iso, day: HE_DAYS[date.getDay()], place, kind: "", duty: "", notes: "", deleted: false })) { toast("נוספה ✓"); renderMeetingsAdmin(); }
+});

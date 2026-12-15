@@ -2,6 +2,7 @@
 // Read live from the community's published Google Sheet, with data/duty.json filling gaps.
 const SCHEDULE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRkDNJ_HFYdjU4gqQ7gXajrO01CdF6pHFeaY_aC_Jn2GO3WUvIca15GhM7J6nHx5dl0vMCYLkm5U_3v/pub?gid=211949928&single=true&output=csv";
 const DUTY_JSON = new URL("data/duty.json", document.currentScript.src).href;
+const SHEET_TRACK = new URL("data/schedule.json", document.currentScript.src).href;   // when each sheet date last changed
 const SATURDAY_TIMES = "התאספות 10:40 · פתיחה בהלל 11:00";
 
 function parseCsv(text) {
@@ -52,12 +53,18 @@ function parseSheet(text) {
 
 const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// THE GOOGLE DRIVE SHEET WINS (Uriya, 2026-12-15): up to its last date it alone decides which meetings exist,
-// their day and place. duty.json and the site roster only add duty/notes/kind to those dates, a more detailed place
-// ("כפר הבפטיסטים, צ׳אפל" for the sheet's "כפר הבפטיסטים"), and dates after the sheet's last one.
-// No sheet (fetch failed) → no limit, as before.
-let sheetLast = null;
-const sheetAllows = (iso) => !sheetLast || iso > sheetLast;
+// THE LATEST CHANGE WINS, per date (Uriya, 2026-12-15). Up to its last date the Google Drive sheet decides which
+// meetings exist, their day and place — unless that date was edited on the site (admin → "אסיפות שבת", duty_roster)
+// after the sheet last changed it (data/schedule.json, written hourly by scripts/fetch_videos.py).
+// duty.json and older roster rows only add duty/notes/kind, a more detailed place ("כפר הבפטיסטים, צ׳אפל" for the
+// sheet's "כפר הבפטיסטים"), and dates after the sheet's last one. No sheet (fetch failed) → no limit.
+let sheetLast = null, sheetTrack = {};
+const sheetAllows = (iso, updatedAt) => {
+  if (!sheetLast || iso > sheetLast) return true;
+  if (!updatedAt) return false;
+  const t = sheetTrack.rows?.[iso]?.at || sheetTrack.removed?.[iso] || sheetTrack.tracked;
+  return !!t && new Date(updatedAt) > new Date(t);
+};
 const refinesPlace = (sheetPlace, place) => !sheetPlace || (place || "").startsWith(sheetPlace);
 
 function mergeMeetings(sheet, roster) {
@@ -108,7 +115,7 @@ const withDates = (m) => ({ ...m, iso: isoDate(m.date),
 function applyRoster(ms, rows) {
   const by = new Map(ms.map((m) => [m.iso, m]));
   for (const r of rows) {
-    const free = sheetAllows(r.meeting_date);   // false = the Drive sheet owns this date
+    const free = sheetAllows(r.meeting_date, r.updated_at);   // false = the Drive sheet's change is newer
     if (r.deleted) { if (free) by.delete(r.meeting_date); continue; }
     let m = by.get(r.meeting_date);
     if (!m && !free) continue;                  // a date the sheet doesn't have (moved/cancelled there)
@@ -135,7 +142,9 @@ function loadMeetings() {
     fetch(DUTY_JSON, { cache: "no-cache" }).then((r) => r.json()).catch(() => ({ meetings: [] })),
     dutyRpc("duty_overrides").catch(() => []),
     dutyRpc("duty_roster").catch(() => []),
-  ]).then(([text, roster, swaps, edits]) => {
+    fetch(SHEET_TRACK, { cache: "no-cache" }).then((r) => r.json()).catch(() => ({})),
+  ]).then(([text, roster, swaps, edits, track]) => {
+    sheetTrack = track || {};
     const ms = applyRoster(mergeMeetings(parseSheet(text), roster.meetings || []), Array.isArray(edits) ? edits : []);
     for (const o of Array.isArray(swaps) ? swaps : []) {
       const m = ms.find((x) => x.iso === o.meeting_date);
