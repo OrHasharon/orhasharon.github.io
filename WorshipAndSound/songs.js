@@ -1304,6 +1304,10 @@ function songIndex(list) {
     ${songs.map((s) => `<button class="idx-song" data-song="${s.id}">${esc(s.title)}${sameName(s) ? `<small class="first-line"> · ${esc(firstLine(s))}</small>` : ""}</button>`).join("")}</section>`).join("")}</div></details>`;
 }
 
+// upload moment in Israel time: "13.11.2026 14:05"
+const upStamp = (ts) => { const d = new Date(ts), o = { timeZone: "Asia/Jerusalem" };
+  return d.toLocaleDateString("he-IL", o) + " " + d.toLocaleTimeString("he-IL", { ...o, hour: "2-digit", minute: "2-digit" }); };
+
 // files that were imported: who, when, how many songs; only the uploader can delete
 function uploadsHtml() {
   const files = new Map();
@@ -1317,8 +1321,8 @@ function uploadsHtml() {
   }
   if (!files.size) return "";
   return `<details class="uploads"><summary>קבצים שהועלו (${files.size})</summary>
-    <div class="duty-table"><table><thead><tr><th>קובץ</th><th>הועלה ע״י</th><th>תאריך</th><th>שירים</th><th></th></tr></thead><tbody>
-    ${[...files.values()].map((f) => `<tr><td dir="auto">${esc(f.name)}</td><td dir="ltr">${esc(f.by || "")}</td><td>${f.at ? new Date(f.at).toLocaleDateString("he-IL") : ""}</td><td>${f.count}</td>
+    <div class="duty-table"><table><thead><tr><th>קובץ</th><th>הועלה ע״י</th><th>מועד העלאה</th><th>שירים</th><th></th></tr></thead><tbody>
+    ${[...files.values()].map((f) => `<tr><td dir="auto">${esc(f.name)}</td><td dir="ltr">${esc(f.by || "")}</td><td dir="ltr" style="white-space:nowrap">${f.at ? upStamp(f.at) : ""}</td><td>${f.count}</td>
       <td>${canDelete({ added_by: f.by }) ? `<button class="link-btn" data-del-file="${esc(f.name)}" data-del-by="${esc(f.by || "")}">מחיקת הקובץ ושיריו</button>` : ""}</td></tr>`).join("")}
     </tbody></table></div></details>`;
 }
