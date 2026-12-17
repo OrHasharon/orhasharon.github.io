@@ -447,6 +447,17 @@ async function imagePages(file) {
   const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
   return [{ items: await ocrItems(c, c.width, c.height), width: c.width, ocr: true }];
 }
+// Handwriting: the browser reader (Tesseract) reads print only. On a handwritten page it returns a few broken
+// fragments with low confidence. Such a result is not saved: the report says so and offers to type the song.
+function ocrUnreadable(drafts) {
+  const text = drafts.map((d) => d.content || "").join("\n").replace(/\[[^\]]*\]/g, "").replace(/\{[^}]*\}/g, " ");
+  const toks = text.split(/[\s\u05BE\-]+/).map((t) => t.replace(/^[,.;:!?"'()\-–|\\/]+|[,.;:!?"'()\-–|\\/]+$/g, "")).filter(Boolean);
+  const hebOk = (t) => /^[\u05D0-\u05EA\u0591-\u05C7\u05F3\u05F4"']+$/.test(t) && (t.match(/[\u05D0-\u05EA]/g) || []).length >= 2;
+  const latOk = (t) => /^[A-Za-z']{3,}$/.test(t) && /[aeiouy]/i.test(t);
+  const heb = toks.filter((t) => /[\u05D0-\u05EA]/.test(t)), goodHeb = heb.filter(hebOk);
+  const words = goodHeb.join("").length + toks.filter(latOk).join("").length;
+  return words < 25 * drafts.length || (heb.length >= 5 && goodHeb.length / heb.length < 0.6);
+}
 // a PDF's pages: its text layer; a page with no text (a scan) is read with text recognition
 async function pdfPages(file) {
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -1138,6 +1149,7 @@ function importReportHtml() {
     ${r.map((f) => `<div class="ir-file${f.error ? " bad" : f.warnings.length ? " warn" : " ok"}">
       <div><b dir="auto">${esc(f.name)}</b> · ${f.error ? `<span class="ir-err">❌ ${esc(f.error)}</span>`
         : `✓ ${f.added ? `נוספו ${f.added}` : ""}${f.added && f.updated ? ", " : ""}${f.updated ? `עודכנו ${f.updated}` : ""}${!f.added && !f.updated ? "לא נשמר אף שיר" : ""}${f.failed ? ` · ${f.failed} לא נשמרו` : ""}`}</div>
+      ${f.manual ? `<div class="ir-songs"><button class="btn" data-song-type="${esc(f.manual)}">✍️ הקלדת השיר מהתמונה</button></div>` : ""}
       ${f.warnings.map((w) => `<div class="ir-warn">⚠ ${esc(w)}</div>`).join("")}
       ${f.saved?.length ? `<div class="ir-songs">${f.saved.map((s) => `<button class="idx-song" data-song="${s.id}">${esc(s.title)}</button>`).join("")}</div>` : ""}
     </div>`).join("")}
@@ -1205,7 +1217,10 @@ async function importFiles(files) {
       const drafts = await pdfToSongs(file);
       if (drafts === null) entry.error = "לא נמצא בקובץ טקסט, גם לא בזיהוי טקסט מהתמונה";
       else if (!drafts.length) entry.error = "לא נמצאו שירים בקובץ";
-      else {
+      else if (pdfToSongs.ocr && ocrUnreadable(drafts)) {
+        entry.error = "נראה שזה כתב יד: זיהוי הטקסט באתר קורא רק דף מודפס, לא כתב יד, ולכן השיר לא נשמר. אפשר להקליד אותו כשיר חדש (התמונה תוצג ליד).";
+        entry.manual = URL.createObjectURL(file);
+      } else {
         entry.warnings = importChecks(drafts, pdfToSongs.pages || 1, pdfToSongs.book);
         if (pdfToSongs.ocr) entry.warnings.unshift("נקרא מתמונה בזיהוי טקסט: כדאי לעבור על המילים והאקורדים ולתקן בעריכה.");
         Object.assign(entry, await saveImported(drafts, saveAs));
@@ -1367,6 +1382,7 @@ function renderSongEdit(el) {
   const s = songsState.current || { title: "", song_key: "", content: "" };
   el.innerHTML = `<div class="song-view"><form class="song-form">
     <div class="song-head"><button type="button" class="link-btn" data-song-back>→ ביטול</button><h2>${s.id ? "עריכת שיר" : "שיר חדש"}</h2></div>
+    ${!s.id && songsState.photo ? `<a href="${esc(songsState.photo)}" target="_blank" rel="noopener"><img class="type-photo" src="${esc(songsState.photo)}" alt="התמונה שהועלתה, להקלדה ממנה"></a>` : ""}
     <label class="field">שם השיר<input name="title" required value="${esc(s.title)}"></label>
     <label class="field">סולם<input name="song_key" value="${esc(s.song_key || "")}" dir="ltr" placeholder="Am"></label>
     <label class="field">מילים ואקורדים: אקורד בסוגריים מרובעים לפני ההברה, [Am]שלום [G]עולם · כותרת חלק: {פזמון} · קאפו: {capo: 2} · כותב: {artist: שם}
@@ -1404,7 +1420,8 @@ document.addEventListener("click", async (e) => {
     songsState.view = "song"; songsState.shift = 0; songsState.noCapo = false; songsState.present = false; renderSongs(); scrollTo(0, 0); return;
   }
   if (t.closest("[data-song-back]")) { songsState.view = songsState.current && songsState.view === "edit" && songsState.current.id ? "song" : "list"; if (songsState.view === "list") songsState.current = null; renderSongs(); return; }
-  if (t.closest("[data-song-new]")) { songsState.current = null; songsState.view = "edit"; renderSongs(); return; }
+  if (t.closest("[data-song-new]")) { songsState.current = null; songsState.photo = null; songsState.view = "edit"; renderSongs(); return; }
+  if (t.closest("[data-song-type]")) { songsState.current = null; songsState.photo = t.closest("[data-song-type]").dataset.songType; songsState.view = "edit"; renderSongs(); return; }
   if (t.closest("[data-song-edit]")) { songsState.view = "edit"; renderSongs(); return; }
   if (t.closest("[data-shift]")) { const n = Number(t.closest("[data-shift]").dataset.shift); songsState.shift = n ? songsState.shift + n : 0; renderSongs(); return; }
   if (t.closest("[data-scale]")) {

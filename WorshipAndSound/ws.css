@@ -693,3 +693,5 @@ main > .tabs button { white-space: nowrap; flex: none; }
 .song-src-line { margin: 2px 0 8px; font-size: .85rem; color: var(--muted); }
 .ir-songs .idx-song { width: auto; flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
 .cp-note { font-size: .8em; color: var(--muted); margin: 2px 0; }
+/* the handwritten photo shown while typing the song from it */
+.type-photo { display: block; max-width: 100%; max-height: 60vh; margin: 0 auto 12px; border-radius: 10px; object-fit: contain; }
