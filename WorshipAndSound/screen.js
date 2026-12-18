@@ -178,11 +178,14 @@ function splitReading(text, max = 420) {
 }
 function weeklySlides(kind) {
   if (kind === "verse") return wk("verse") ? [{ key: "verse" }] : [];
-  if (kind === "parasha") return wk("parasha") || wk("parashaRefs") ? [{ key: "parasha" }] : [];
+  // the parasha's name + references are drawn on the "פרשת השבוע" slide (tplHtml), not a slide of their own (18.12)
+  if (kind === "parasha") return [];
   if (kind === "reading") {
-    // the site's passages (each with its own source), otherwise the one typed on this computer
-    if (S.dbPassages) return S.dbPassages.flatMap((p) => (p.text ? splitReading(p.text) : [[]]).map((lines) => ({ key: "reading", lines, ref: p.ref })));
-    return splitReading(wk("reading")).map((lines) => ({ key: "reading", lines }));
+    // the site's passages (each with its own source), otherwise the one typed on this computer — drawn like the
+    // Supper verse (Uriya, 18.12): the source gold at the top right, the verses big, right-aligned (supperSlides, deck.js)
+    const verse = (text, ref) => { const sup = supperSlides(text || "", ref || ""); return (sup.pages.length ? sup.pages : [[]]).map((lines) => ({ key: "reading", lines: lines.length ? [lines.join(" ")] : [], ref: sup.ref, supper: sup.size })); };
+    if (S.dbPassages) return S.dbPassages.flatMap((p) => verse(p.text, p.ref));
+    return wk("reading") ? verse(wk("reading"), wk("readingRef")) : [];
   }
   if (kind === "prayers") {
     // the site's prayer requests when this computer is signed in to the team site; otherwise the ones typed here
@@ -272,6 +275,7 @@ function tplHtml(entry) {
   const W = Math.min(innerWidth, innerHeight * 16 / 9), H = W * 9 / 16, u = H / 540; // px per pt (a slide is 540pt high)
   // the Lord's Supper verse typed in the site: the slide's own picture without its text, the new verse on top
   const ownVerse = entry.key === "communion_verse" && S.dbCommunion;
+  if (entry.key === "parasha_title" && !S.parashaDeck.length && (wk("parasha") || wk("parashaRefs"))) return parashaTitleHtml(W, H, u);
   if (STATIC.includes(entry.key) && !ownVerse) return `<div class="tpl" style="width:${W}px;height:${H}px"><img class="pdf-page" alt="" src="deck/static/${entry.key}.jpg?v=${STATIC_V}"></div>`;
   if (entry.key === "pdf") return `<div class="tpl" style="width:${W}px;height:${H}px"><img class="pdf-page" alt="" src="${entry.src}"></div>`;
   if (entry.key === "pptx") return `<div class="tpl" style="width:${W}px;height:${H}px"><div class="pptx-slot" style="width:${W}px;height:${H}px"></div></div>`;
@@ -313,6 +317,21 @@ function tplHtml(entry) {
     html += `<div class="tpl-el tpl-text"${fitIt ? " data-fit" : ""} style="${px(el.box)};${pad};justify-content:${just}">${body}</div>`;
   }
   return `<div class="tpl" style="width:${W}px;height:${H}px">${html}</div>`;
+}
+
+// Uriya's "פרשת השבוע" slide with the week's parasha (18.12) — the same as the PowerPoint (parashaTitlePptx, setlist.js):
+// the picture, its title covered by the dark panel's colour and replaced by the parasha's name, the references under
+// the line (label gold, the rest white). Boxes in slide fractions, from deck/parasha_title.pptx.
+function parashaTitleHtml(W, H, u) {
+  const name = wk("parasha"), title = name ? (/^פרשת/.test(name) ? name : "פרשת " + name) : "פרשת השבוע";
+  const refs = linesOf(wk("parashaRefs")).map((l) => { const m = l.match(/^([^:]{1,20}:)\s*(.*)$/); return `<div style="margin-bottom:${6 * u}px">${m ? `<b style="color:#d8be83">${esc(m[1])}</b> ${m[2].split(/\s*;\s*/).filter(Boolean).map(esc).join("<br>")}` : esc(l)}</div>`; }).join("");
+  const box = (l, t, w, h) => `left:${l * W}px;top:${t * H}px;width:${w * W}px;height:${h * H}px`;
+  return `<div class="tpl" style="width:${W}px;height:${H}px"><img class="pdf-page" alt="" src="deck/static/parasha_title.jpg?v=${STATIC_V}">
+    <div class="tpl-el" style="${box(0, 0.29, 0.37, 0.24)};background:#0d0d0d"></div>
+    <div class="tpl-el tpl-text" data-fit style="${box(0.0598, 0.1626, 0.30, 0.3482)};padding:${0.0067 * H}px ${0.0075 * W}px;justify-content:flex-end">
+      <div style="direction:rtl;text-align:left;font:700 ${50 * u}px Arial,'Noto Sans Hebrew',sans-serif;color:#fff;line-height:1.1">${esc(title)}</div></div>
+    ${refs ? `<div class="tpl-el tpl-text" data-fit style="${box(0.0598, 0.5701, 0.2916, 0.38)};padding:${0.0067 * H}px ${0.0075 * W}px;justify-content:flex-start">
+      <div style="direction:rtl;text-align:left;font:400 ${24 * u}px Arial,'Noto Sans Hebrew',sans-serif;color:#f5f3ee;line-height:1.25">${refs}</div></div>` : ""}</div>`;
 }
 
 // text that doesn't fit shrinks (6% a step) until it does — PowerPoint's "shrink text on overflow". The browser

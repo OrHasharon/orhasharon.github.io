@@ -268,6 +268,20 @@ async function buildPptx(iso) {
     try { sermon = await sermonPptxFor(iso); } catch (err) { console.error(err); toast("לא הצלחתי להכניס את מצגת הדרשה", { error: true }); }
     if (sermon) sermonHasTitle = await firstSlideIs(sermon.buf, /^דרשה$/).catch(() => false);
   }
+  // a verses slide (Uriya's look for the Supper verse, used for the parasha reading too): the template's reading slide,
+  // the source like a song's title — top right, gold Arial 26 bold — and the verses big, right-aligned across the
+  // slide, *stars* = bold; a long passage goes over several slides (supperSlides / readingPages, deck.js)
+  const verseSlide = (ref, page, size) => clone(TPL.reading, (xml) => {
+    const two = (x) => { const sps = shapes(x).filter((sp) => /<p:txBody>/.test(sp)); return [sps.find((sp) => /name="Title/.test(sp)) || sps[0], sps.find((sp) => !/name="Title/.test(sp)) || sps[1]]; };
+    const right = (sp) => { const x = sp.replace(/algn="[a-z]+"/g, 'algn="r"'); return /algn=/.test(x) ? x : x.replace(/<a:pPr\b/g, '<a:pPr algn="r"'); };
+    const [t, bd] = two(xml);
+    const gold = (sp) => right(sp.replace(/<a:off x="\d+" y="\d+"\/>/, '<a:off x="3810000" y="190500"/>').replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="7874000" cy="508000"/>')
+      .replace(/<a:rPr\b([^>]*?)(\/>|>[\s\S]*?<\/a:rPr>)/g, (m, at) => `<a:rPr${at.replace(/\s(sz|b|i)="[^"]*"/g, "").replace(/\/$/, "")} sz="2600" b="1"><a:solidFill><a:srgbClr val="D8BE83"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr>`));
+    let x = t ? xml.replace(t, gold(setParagraphs(t, [ref], (ps) => ps[0]))) : xml;
+    const bold = (sp) => sp.replace(/<a:r>(<a:rPr[\s\S]*?(?:<\/a:rPr>|\/>))<a:t>([^<]*)<\/a:t><\/a:r>/g, (m, rPr, tx) => !tx.includes("*") ? m
+      : starRuns(tx).map((r) => `<a:r>${r.b ? rPr.replace(/\sb="[^"]*"/, "").replace(/^<a:rPr/, '<a:rPr b="1"') : rPr}<a:t>${r.t}</a:t></a:r>`).join(""));
+    return bd ? x.replace(bd, bold(right(setParagraphs(bd, [page.join(" ")], (ps) => ps[0]).replace(/sz="\d+"/g, `sz="${size * 100}"`)))) : x;
+  });
   for (const e of deckPlan(items, (it) => it.songs.content)) {
     if (e.tpl === "sermon_title" && sermonHasTitle) continue;
     // prayer requests (typed in the site, presentation.js): the template's slide, 9 requests a slide
@@ -298,33 +312,18 @@ async function buildPptx(iso) {
     }
     // the week's parasha + reading (typed in the site, presentation.js): only when there is one
     if ((e.weekly === "parasha" || e.weekly === "reading") && texts) {
-      const two = (xml) => { const sps = shapes(xml).filter((sp) => /<p:txBody>/.test(sp)); return [sps.find((sp) => /name="Title/.test(sp)) || sps[0], sps.find((sp) => !/name="Title/.test(sp)) || sps[1]]; };
-      const fill = (xml, title, lines) => { const [t, bd] = two(xml); let x = t ? xml.replace(t, setParagraphs(t, [title], (ps) => ps[0])) : xml; return bd ? x.replace(bd, setParagraphs(bd, lines, (ps) => ps[0])) : x; };
-      if (e.weekly === "parasha" && (texts.parasha || texts.parasha_refs))
-        order.push(await clone(TPL.parasha, (xml) => fill(xml, texts.parasha, texts.parasha_refs.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))));
-      if (e.weekly === "reading") for (const ps of texts.passages || []) for (const page of (ps.text ? readingPages(ps.text) : [[]])) order.push(await clone(TPL.reading, (xml) => fill(xml, ps.ref, page)));
+      // the parasha's name + references are on the "פרשת השבוע" slide (parasha_title below), not a slide of their own;
+      // the reading looks like the Supper verse (Uriya, 18.12)
+      if (e.weekly === "reading") for (const ps of texts.passages || []) {
+        const sup = supperSlides(ps.text || "", ps.ref || "");
+        for (const page of (sup.pages.length ? sup.pages : [[]])) order.push(await verseSlide(sup.ref, page, sup.size));
+      }
       continue;
     }
     // the Lord's Supper verse typed in the site replaces the template's
     if (e.tpl === "communion_verse" && texts?.communion_verse) {
-      // on the template's reading slide, as Uriya asked: just the verses across the slide, the source small at the top,
-      // no picture; a long passage goes over several slides (readingPages, deck.js)
-      const two = (xml) => { const sps = shapes(xml).filter((sp) => /<p:txBody>/.test(sp)); return [sps.find((sp) => /name="Title/.test(sp)) || sps[0], sps.find((sp) => !/name="Title/.test(sp)) || sps[1]]; };
       const sup = supperSlides(texts.communion_verse, texts.communion_ref); // (deck.js)
-      const left = (sp) => { const x = sp.replace(/algn="[a-z]+"/g, 'algn="l"'); return /algn=/.test(x) ? x : x.replace(/<a:pPr\b/g, '<a:pPr algn="l"'); };
-      const right = (sp) => { const x = sp.replace(/algn="[a-z]+"/g, 'algn="r"'); return /algn=/.test(x) ? x : x.replace(/<a:pPr\b/g, '<a:pPr algn="r"'); };
-      for (const page of sup.pages) {
-        order.push(await clone(TPL.reading, (xml) => {
-          const [t, bd] = two(xml);
-          // the source like a song's title (Uriya's edit): top right, gold Arial 26 bold, 300,15 / 620x40 pt
-          const gold = (sp) => right(sp.replace(/<a:off x="\d+" y="\d+"\/>/, '<a:off x="3810000" y="190500"/>').replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="7874000" cy="508000"/>')
-            .replace(/<a:rPr\b([^>]*?)(\/>|>[\s\S]*?<\/a:rPr>)/g, (m, at) => `<a:rPr${at.replace(/\s(sz|b|i)="[^"]*"/g, "").replace(/\/$/, "")} sz="2600" b="1"><a:solidFill><a:srgbClr val="D8BE83"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr>`));
-          let x = t ? xml.replace(t, gold(setParagraphs(t, [sup.ref], (ps) => ps[0]))) : xml;
-          const bold = (sp) => sp.replace(/<a:r>(<a:rPr[\s\S]*?(?:<\/a:rPr>|\/>))<a:t>([^<]*)<\/a:t><\/a:r>/g, (m, rPr, t) => !t.includes("*") ? m
-            : starRuns(t).map((r) => `<a:r>${r.b ? rPr.replace(/\sb="[^"]*"/, "").replace(/^<a:rPr/, '<a:rPr b="1"') : rPr}<a:t>${r.t}</a:t></a:r>`).join(""));
-          return bd ? x.replace(bd, bold(right(setParagraphs(bd, [page.join(" ")], (ps) => ps[0]).replace(/sz="\d+"/g, `sz="${sup.size * 100}"`)))) : x;
-        }));
-      }
+      for (const page of sup.pages) order.push(await verseSlide(sup.ref, page, sup.size));
       continue;
     }
     if (e.sermon || e.weekly) continue; // a PDF sermon and the opening verse live on the projection computer
@@ -333,7 +332,9 @@ async function buildPptx(iso) {
     else if (e.tpl === "parasha_title") {
       // Uriya's fixed "פרשת השבוע" slide (from his 21.11 deck), as it is
       try {
-        const r = await importPptxSlides(zip, await (await fetch("deck/parasha_title.pptx")).arrayBuffer(), "ptl");
+        let buf = await (await fetch("deck/parasha_title.pptx")).arrayBuffer();
+        if (texts && !texts.parasha_file_path && (texts.parasha || texts.parasha_refs)) buf = await parashaTitlePptx(buf, texts.parasha, texts.parasha_refs);
+        const r = await importPptxSlides(zip, buf, "ptl");
         order.push(...r.slides); masters = masters.concat(r.masters);
       } catch (err) { console.error(err); }
     }
@@ -741,3 +742,27 @@ document.addEventListener("touchend", (e) => {
 }, { passive: true });
 
 window.addEventListener("resize", () => { if (live.on) fitLive(liveEl()); });
+
+// Uriya's "פרשת השבוע" slide with the week's parasha (18.12): its title becomes the parasha's name ("פרשת וַיִּגַּשׁ"),
+// and the references ("תורה: בראשית מ״ד 18", …) go under the line, in the dark panel — label gold, the rest white.
+// Without a parasha the slide stays as it is.
+async function parashaTitlePptx(buf, name, refs) {
+  const z = await JSZip.loadAsync(buf), path = "ppt/slides/slide1.xml";
+  let xml = await z.file(path).async("string");
+  const x = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const title = (name || "").trim() ? (/^פרשת/.test(name.trim()) ? name.trim() : "פרשת " + name.trim()) : "פרשת השבוע";
+  xml = xml.replace(/<a:t>פרשת השבוע<\/a:t>/, `<a:t>${x(title)}</a:t>`);
+  const lines = (refs || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length) {
+    const run = (t, gold) => `<a:r><a:rPr lang="he-IL" sz="2400" b="${gold ? 1 : 0}"><a:solidFill>${gold ? '<a:srgbClr val="D8BE83"/>' : '<a:schemeClr val="bg1"/>'}</a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${x(t)}</a:t></a:r>`;
+    // "ברית חדשה: פיליפים ב׳ 7; לוקס י״ז 10" → each reference on its own line, the label before the first
+    const p = (inner, last) => `<a:p><a:pPr><a:spcAft><a:spcPts val="${last ? 900 : 0}"/></a:spcAft></a:pPr>${inner}</a:p>`;
+    const para = (l) => { const m = l.match(/^([^:]{1,20}:)\s*(.*)$/); if (!m) return p(run(l), true);
+      const parts = m[2].split(/\s*;\s*/).filter(Boolean); return parts.map((r, i) => p((i ? "" : run(m[1] + " ", true)) + run(r), i === parts.length - 1)).join(""); };
+    const box = `<p:sp><p:nvSpPr><p:cNvPr id="90" name="ParashaRefs"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="728663" y="3910008"/><a:ext cx="3555239" cy="2600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`
+      + `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" rtlCol="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/>${lines.map(para).join("")}</p:txBody></p:sp>`;
+    xml = xml.replace(/<\/p:spTree>/, box + "</p:spTree>");
+  }
+  z.file(path, xml);
+  return z.generateAsync({ type: "arraybuffer" });
+}

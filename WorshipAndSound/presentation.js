@@ -230,7 +230,7 @@ function passageHtml(p, n) {
 }
 
 async function ptSaveTexts(iso, btn) {
-  const f = document.querySelector(`[data-pt-texts="${iso}"]`);
+  const f = ptOwn(btn, `[data-pt-texts="${iso}"]`);
   if (!f) return;
   const val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
   const row = { meeting_date: iso };
@@ -249,7 +249,7 @@ async function ptSaveTexts(iso, btn) {
 // the Supper verse, saved (and signed) only when it was changed — a verse carried on from an earlier meeting isn't
 // copied into this one under someone else's name
 async function ptSaveSupper(iso, btn) {
-  const f = document.querySelector(`[data-pt-supper="${iso}"]`);
+  const f = ptOwn(btn, `[data-pt-supper="${iso}"]`);
   if (!f) return;
   const verse = f.querySelector('[name="communion_verse"]').value.trim(), ref = f.querySelector('[name="communion_ref"]').value.trim();
   const prev = communionRow(iso);
@@ -271,8 +271,17 @@ async function ptSaveRow(row, btn) {
   ptRefresh();
 }
 
+// the element of this meeting inside the clicked button's own card (falls back to the visible one)
+function ptOwn(btn, sel) {
+  const card = btn && btn.closest("article, .pt-card, details");
+  for (let c = card; c; c = c.parentElement?.closest("article, .pt-card, details")) { const x = c.querySelector(sel); if (x) return x; }
+  return [...document.querySelectorAll(sel)].find((x) => x.offsetParent) || document.querySelector(sel);
+}
+
 async function ptSavePrayers(iso, btn) {
-  const ta = document.querySelector(`[data-pt-pray="${iso}"]`);
+  // the textarea in this button's own card: the same meeting can be drawn twice (the "next" tab and the
+  // presentation tab, one of them hidden with older text), and a page-wide lookup saved the hidden one
+  const ta = ptOwn(btn, `[data-pt-pray="${iso}"]`);
   if (!ta) return;
   btn.disabled = true;
   const { error } = await sb.from("prayer_requests").upsert({ meeting_date: iso, body: ta.value.trim(), updated_at: new Date().toISOString(), updated_by: myName() }, { onConflict: "meeting_date" });
