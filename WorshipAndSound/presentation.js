@@ -190,7 +190,10 @@ function ptParashaHtml(iso, can, open) {
   const r = textsRow(iso) || {};
   const refs = parashaRefs(r), passages = passagesOf(r);
   const hasParasha = !!(r.parasha || r.reading || r.parasha_refs || r.parasha_file_path);
-  const summary = `📖 פרשת השבוע <small>· ${r.parasha_file_path ? "מצגת: " + esc(r.parasha_file_name || "") : hasParasha ? esc(r.parasha || "יש קריאה") : "אין פרשה"}</small>`;
+  // who updated it and when, on the summary line like the prayer requests (Uriya, 18.12)
+  const by = r.parasha_file_path ? (r.parasha_file_at ? `הועלה${r.parasha_file_by ? ` ע״י ${esc(whoName(r.parasha_file_by))}` : ""} · ${ptWhen(r.parasha_file_at)}` : "")
+    : hasParasha && r.updated_at ? `עודכן ${byLine(r)}` : "";
+  const summary = `📖 פרשת השבוע <small>· ${r.parasha_file_path ? "מצגת: " + esc(r.parasha_file_name || "") : hasParasha ? esc(r.parasha || "יש קריאה") : "אין פרשה"}${by ? ` · ${by}` : ""}</small>`;
   if (!can) {
     return `<details class="pt-section pt-pray" data-key="texts-${iso}"${open ? " open" : ""}><summary class="pt-label">${summary}</summary>
       ${r.parasha_file_path ? `<p>📽️ ${esc(r.parasha_file_name || "")}</p>` : hasParasha ? `<p><b>${esc(r.parasha || "")}</b> ${esc(r.parasha_refs || "").replace(/\n/g, " · ")}</p>` : `<p class="pt-empty">אין פרשה.</p>`}</details>`;
