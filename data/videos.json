@@ -1,7 +1,27 @@
 {
- "updated": "2026-12-14T18:01:31+00:00",
+ "updated": "2026-12-19T17:39:08+00:00",
  "source": "yt-dlp",
  "videos": [
+  {
+   "id": "gCJXCIsIZWM",
+   "title": "ללבוש את אופי הרועה | אל הקולוסים ג 12-17",
+   "rawTitle": "19/12/2026 ללבוש את אופי הרועה | אל הקולוסים ג 12-17",
+   "date": "2026-12-19",
+   "type": "sermon",
+   "duration": 2911,
+   "series": [],
+   "thumb": "maxresdefault"
+  },
+  {
+   "id": "ULwqde333bE",
+   "title": "הלל",
+   "rawTitle": "19/12/2026 הלל",
+   "date": "2026-12-19",
+   "type": "hallel",
+   "duration": 1705,
+   "series": [],
+   "thumb": "maxresdefault"
+  },
   {
    "id": "5UUcrZeebVE",
    "title": "שַׁאֲפוּ לַדְּבָרִים אֲשֶׁר לְמַעְלָה | אל הקולוסים ג 1-11",
