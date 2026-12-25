@@ -695,3 +695,7 @@ main > .tabs button { white-space: nowrap; flex: none; }
 .cp-note { font-size: .8em; color: var(--muted); margin: 2px 0; }
 /* the handwritten photo shown while typing the song from it */
 .type-photo { display: block; max-width: 100%; max-height: 60vh; margin: 0 auto 12px; border-radius: 10px; object-fit: contain; }
+
+/* the same person on the sound and in the worship at one meeting */
+.clash { margin: 6px 0 0; font-size: .85rem; font-weight: 700; color: #ffb4a8; }
+[data-theme="light"] .clash { color: #b3261e; }

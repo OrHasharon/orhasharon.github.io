@@ -123,6 +123,15 @@ const takenIn = (date, role) => state.signups.filter((s) => s.meeting_date === d
 // instruments this person isn't already playing at that meeting
 const freeInstruments = (m, date) => isGroup(m) ? (takenIn(date, "musician").some((s) => s.member_id === m.id) ? [] : [""]) : instrumentsOf(m).filter((x) => !takenIn(date, "musician").some((s) => s.member_id === m.id && s.instrument === x));
 
+// Whoever runs the sound can't also be in the worship (leading, playing or singing) at the same meeting, and the other
+// way round; the sound SETUP goes with anything (Uriya). Returns the sign-ups that clash with this role.
+const WORSHIP_ROLES = ["leader", "musician"];
+const clashes = (date, role, memberId) => {
+  const against = role === "sound" ? WORSHIP_ROLES : WORSHIP_ROLES.includes(role) ? ["sound"] : [];
+  return state.signups.filter((s) => s.meeting_date === date && s.member_id === memberId && against.includes(s.role));
+};
+const clashRole = (s) => s.role === "sound" ? "בסאונד" : s.role === "leader" ? "בהובלת ההלל" : `בהלל${s.instrument ? ` (${instLabel(s.instrument)})` : ""}`;
+
 // people + picker for one role at one meeting; shared by the table (desktop) and the cards (phone)
 function slotCell(mt, slot) {
   const taken = takenIn(mt.iso, slot.role);
@@ -142,7 +151,10 @@ function slotCell(mt, slot) {
     if (free.length) action = `<select class="assign" data-role="${slot.role}" data-date="${mt.iso}"><option value="">+ שיבוץ</option>${free.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>`;
   }
   const missing = !taken.length && slot.role !== "musician";
-  return { missing, taken, html: `<div class="slot-people">${people || (missing ? `<span class="empty">חסר</span>` : "")}${action}</div>` };
+  // a clash that is already on the schedule
+  const clashing = [...new Set(taken.filter((s) => clashes(mt.iso, slot.role, s.member_id).length).map((s) => s.member_id))];
+  const notes = clashing.map((id) => `<p class="clash">⚠️ ${esc(byId(id)?.name || "?")} משובץ/ת גם ${esc([...new Set(clashes(mt.iso, slot.role, id).map(clashRole))].join(", "))}</p>`).join("");
+  return { missing, taken, html: `<div class="slot-people">${people || (missing ? `<span class="empty">חסר</span>` : "")}${action}</div>${notes}` };
 }
 
 function summaryTable(upcoming) {
@@ -203,6 +215,15 @@ document.addEventListener("toggle", (e) => {
 
 async function assign(role, date, memberId, instrument = null) {
   const m = byId(memberId);
+  if (role !== "setup") {
+    await refreshSignups(); // someone else may have changed the schedule since this page loaded
+    const clash = clashes(date, role, memberId);
+    if (clash.length) {
+      state.picking = null; render();
+      toast(`אי אפשר לשבץ את ${m.name} ${role === "sound" ? "לסאונד" : "להלל"}: כבר משובץ/ת ${[...new Set(clash.map(clashRole))].join(", ")} באותו מפגש`, { error: true });
+      return;
+    }
+  }
   if (isGroup(m)) {
     // a group just goes on the schedule: confirmed, no message to send
     const { error } = await sb.from("signups").insert({ meeting_date: date, role, member_id: memberId });
