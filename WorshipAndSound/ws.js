@@ -111,6 +111,23 @@ async function loadAll() {
   state.invitesReady = !probe.error;
   if (state.invitesReady) await loadUsers();
   state.meetings = meetings;
+  state.offSheet = await offSheetMeetings().catch(() => []);
+}
+
+// Past meetings people served at that the Google sheet doesn't list (4.12 and 12.12 were left out of it): the history goes
+// by who was signed up, so these are added from the site's own roster. A meeting deleted on the site stays out.
+async function offSheetMeetings() {
+  const known = new Set(state.meetings.map((m) => m.iso)), today = isoDate(new Date());
+  const dates = [...new Set(state.signups.map((s) => s.meeting_date))].filter((d) => d < today && !known.has(d));
+  if (!dates.length) return [];
+  const [json, roster] = await Promise.all([
+    fetch(DUTY_JSON).then((r) => r.json()).catch(() => ({})),
+    dutyRpc("duty_roster").catch(() => [])]);
+  return dates.filter((d) => !roster.some((r) => r.meeting_date === d && r.deleted)).map((d) => {
+    const [y, mo, day] = d.split("-").map(Number), date = new Date(y, mo - 1, day);
+    const j = (json.meetings || []).find((x) => x.date === d) || {}, r = roster.find((x) => x.meeting_date === d) || {};
+    return withDates({ duty: "", notes: "", date, day: r.day || j.day || HE_DAYS[date.getDay()], place: r.place || j.place || "", kind: r.kind || j.kind });
+  });
 }
 
 async function refreshSignups() {
@@ -171,7 +188,7 @@ function renderSignup() {
   if (state.history) {
     // past meetings that had sign-ups, newest first
     const now = new Date();
-    const past = state.meetings.filter((m) => meetingEnd(m) <= now && state.signups.some((s) => s.meeting_date === m.iso)).reverse();
+    const past = [...state.meetings, ...(state.offSheet || [])].filter((m) => meetingEnd(m) <= now && state.signups.some((s) => s.meeting_date === m.iso)).sort((a, b) => b.date - a.date);
     $("signup").innerHTML = bar + (!past.length ? `<p class="status">עדיין אין מפגשים שעברו. אחרי המפגש הראשון הוא יופיע כאן.</p>` : summaryTable(past) +
       `<div class="cards-view"><div class="meetings-list">${past.slice(0, state.shown).map((mt) => meetingCard(mt, false)).join("")}</div></div>`);
     $("more").hidden = past.length <= state.shown;
