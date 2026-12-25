@@ -699,3 +699,28 @@ main > .tabs button { white-space: nowrap; flex: none; }
 /* the same person on the sound and in the worship at one meeting */
 .clash { margin: 6px 0 0; font-size: .85rem; font-weight: 700; color: #ffb4a8; }
 [data-theme="light"] .clash { color: #b3261e; }
+
+/* the management tab: the log of changes (manage.js) */
+.lg-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.lg-views .history-btn { min-height: 40px; }
+.lg-views .history-btn[aria-pressed="true"] { font-weight: 700; }
+.lg-search { width: 100%; max-width: 420px; min-height: 44px; font: inherit; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+[data-theme="light"] .lg-search { background: #fff; }
+.lg-day { margin: 24px 0 4px; font-size: 1rem; color: var(--accent-ink); }
+.lg-list { list-style: none; margin: 0; padding: 0; }
+.lg-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(90px, 180px); gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lg-row time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg-body { margin: 0; overflow-wrap: anywhere; }
+.lg-verb { font-weight: 700; margin-inline-end: 4px; }
+.lg-good { color: #7ddba0; } .lg-bad { color: #ffb4a8; } .lg-same { color: #a9c7f5; }
+[data-theme="light"] .lg-good { color: #17683a; } [data-theme="light"] .lg-bad { color: #b3261e; } [data-theme="light"] .lg-same { color: #1f4f96; }
+.lg-meet { color: var(--muted); white-space: nowrap; margin-inline-start: 6px; }
+.lg-detail { margin: 4px 0 0; color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.lg-detail summary { cursor: pointer; padding: 4px 0; } .lg-detail p { margin: 0; white-space: pre-line; }
+.lg-who { text-align: end; overflow-wrap: anywhere; }
+#log-list [data-log-more] { margin-top: 16px; }
+@media (max-width: 600px) {
+  .lg-row { grid-template-columns: 48px minmax(0, 1fr); gap: 2px 10px; }
+  .lg-who { grid-column: 2; text-align: start; color: var(--muted); font-size: .9rem; }
+}
+#manage .team-section { max-width: 1000px; }

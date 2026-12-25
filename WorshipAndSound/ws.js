@@ -531,13 +531,14 @@ document.addEventListener("keydown", (e) => { const i = e.target.closest?.("[dat
 // ---------- shell ----------
 function render() {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
-  for (const id of ["next", "signup", "team", "songs", "deck", "users"]) $(id).hidden = state.tab !== id;
+  for (const id of ["next", "signup", "team", "songs", "deck", "users", "manage"]) $(id).hidden = state.tab !== id;
   $("more").hidden = true;
   if (state.tab === "next") { if (typeof renderNextTab === "function") renderNextTab(); } // next-card.js
   else if (state.tab === "signup") renderSignup();
   else if (state.tab === "team") renderTeam();
   else if (state.tab === "songs") renderSongs();
   else if (state.tab === "deck" && typeof renderPresTab === "function") renderPresTab();
+  else if (state.tab === "manage") renderManage(); // manage.js
   else renderUsers();
 }
 
@@ -692,6 +693,7 @@ async function start() {
   try { localStorage.setItem("oh-access", "1"); } catch {} // signed in here = no entry code on the community site (gate.js)
   document.querySelector('[data-tab="users"]').hidden = !isAdmin;
   if (isAdmin) await loadUsers();
+  if (typeof logReady === "function") logReady().catch(() => {}); // the management tab (manage.js), for everyone signed in
   $("login").hidden = true;
   document.querySelector(".tabs").hidden = false;
   $("who").innerHTML = `${esc(user.user_metadata?.full_name || user.email)} · <button class="link-btn" id="logout">התנתקות</button>`;
