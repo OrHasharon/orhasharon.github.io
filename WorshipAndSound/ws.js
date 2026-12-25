@@ -474,7 +474,7 @@ function renderUsers() {
     <div class="duty-table users-table"><table><thead><tr><th>מייל</th>${state.invitesReady ? "<th>טלפון</th><th>איש/אשת צוות</th>" : ""}<th>תפקיד</th><th>נוסף ע״י</th><th></th></tr></thead><tbody>
     ${allowed.map((u) => `<tr><td dir="ltr">${esc(u.email)}</td>
       ${state.invitesReady ? `<td><input class="u-phone" type="tel" dir="ltr" data-u-phone="${esc(u.email)}" value="${esc(u.phone || "")}" placeholder="050-0000000"></td>
-      <td><select class="u-member" data-u-member="${esc(u.email)}"><option value="">—</option>${[...state.members].sort((a, b) => a.name.localeCompare(b.name, "he")).map((m) => `<option value="${m.id}"${m.id === u.member_id ? " selected" : ""}>${esc(m.name)}</option>`).join("")}<option value="__new">➕ שם חדש…</option></select></td>` : ""}
+      <td><select class="u-member" data-u-member="${esc(u.email)}"><option value="">—</option>${[...state.members].sort((a, b) => a.name.localeCompare(b.name, "he")).map((m) => `<option value="${m.id}"${m.id === u.member_id ? " selected" : ""}>${esc(m.name)}</option>`).join("")}<option value="__new">➕ שם חדש…</option></select>${byId(u.member_id) ? `<button class="link-btn u-rename" type="button" data-u-rename="${esc(u.email)}" title="שינוי השם" aria-label="שינוי השם של ${esc(byId(u.member_id).name)}">✏️</button>` : ""}</td>` : ""}
       <td>${u.is_admin ? "מנהל/ת" : "משתמש/ת"}</td><td dir="ltr">${esc(u.added_by || "")}</td>
       <td>${self(u) ? "" : `<button class="link-btn" data-toggle-admin="${esc(u.email)}">${u.is_admin ? "הסרת ניהול" : "הפיכה למנהל/ת"}</button> · <button class="link-btn" data-del-user="${esc(u.email)}">הסרה</button>`}</td></tr>`).join("")}
     </tbody></table></div>
@@ -542,6 +542,40 @@ async function saveNewName(email) {
   await loadUsers();
   render();
 }
+
+// rename the person linked to a user, in the row itself: the same name everywhere on the site (team, sign-up, history)
+function openRename(btn) {
+  const email = btn.dataset.uRename, m = byId(allowed.find((u) => u.email === email)?.member_id);
+  if (!m) return;
+  const td = btn.parentElement;
+  td.innerHTML = `<span class="u-newname"><input data-u-rename-to="${esc(email)}" value="${esc(m.name)}" aria-label="שם חדש" autocomplete="off">
+    <button class="btn" type="button" data-u-rename-save="${esc(email)}">שמירה</button><button class="link-btn" type="button" data-u-rename-cancel>ביטול</button></span>`;
+  const input = td.querySelector("input"); input.focus(); input.select();
+}
+async function saveRename(email) {
+  const input = document.querySelector(`[data-u-rename-to="${CSS.escape(email)}"]`), u = allowed.find((x) => x.email === email), m = byId(u?.member_id);
+  const name = (input?.value || "").replace(/\s+/g, " ").trim();
+  if (!m) return;
+  if (!name) { input.focus(); return; }
+  if (name === m.name) { render(); return; }
+  const old = m.name;
+  if (!(await updateMember(m.id, { name }))) return; // (it says why: the name is taken / the save failed)
+  // the community site's own copy of the name, when it was the same
+  if (u.display_name && u.display_name.trim() === old.trim()) {
+    const { error } = await sb.from("allowed_users").update({ display_name: name }).eq("email", email);
+    if (error) toast("השם שונה כאן, אבל לא באתר הקהילה", { error: true });
+  }
+  state.members.sort((a, b) => a.name.localeCompare(b.name, "he"));
+  await loadUsers(); render();
+}
+document.addEventListener("click", (e) => {
+  const o = e.target.closest("[data-u-rename]"), s = e.target.closest("[data-u-rename-save]");
+  if (o) openRename(o); else if (s) saveRename(s.dataset.uRenameSave); else if (e.target.closest("[data-u-rename-cancel]")) render();
+});
+document.addEventListener("keydown", (e) => {
+  const i = e.target.closest?.("[data-u-rename-to]");
+  if (i && e.key === "Enter") { e.preventDefault(); saveRename(i.dataset.uRenameTo); } else if (i && e.key === "Escape") render();
+});
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-u-newname-save]"); if (b) saveNewName(b.dataset.uNewnameSave); });
 document.addEventListener("keydown", (e) => { const i = e.target.closest?.("[data-u-newname]"); if (i && e.key === "Enter") { e.preventDefault(); saveNewName(i.dataset.uNewname); } });
 

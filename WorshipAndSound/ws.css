@@ -724,3 +724,4 @@ main > .tabs button { white-space: nowrap; flex: none; }
   .lg-who { grid-column: 2; text-align: start; color: var(--muted); font-size: .9rem; }
 }
 #manage .team-section { max-width: 1000px; }
+.u-rename { min-width: 40px; min-height: 40px; }
