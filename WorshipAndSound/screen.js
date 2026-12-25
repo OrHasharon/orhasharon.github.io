@@ -704,11 +704,11 @@ function renderOps() {
   const src = S.leaderHere ? "" : S.setSource === "db" ? ` · ${S.songs.length} שירים מהסשן` : S.songs.length ? "" :
     ` · <a class="ops-link" href="./" target="_blank">כדי לראות את השירים לפני השידור בלייב — להתחבר לאתר פעם אחת במחשב הזה</a>`;
   ops.innerHTML = `
-    <span class="status"><span class="dot${S.online ? " on" : ""}"></span>${who}${src}</span>
+    <span class="status${S.songs.length ? "" : " m"}"><span class="dot${S.online ? " on" : ""}"></span>${who}${src}</span>
     ${S.meetings.length ? `<select data-op="meeting" aria-label="המפגש">${S.meeting ? "" : `<option value="${S.date}" selected>${day()}</option>`}${meetingOptions().map((m) => `<option value="${m.iso}"${m.iso === S.date ? " selected" : ""}>${esc(meetingKind(m))} ${m.iso.split("-").reverse().slice(0, 2).join("/")}</option>`).join("")}</select>` : S.date ? ` · ${day()}` : ""}
     <span class="sep"></span>
-    <span class="grp"><button data-op="prev" title="הקודם (PageUp)">→</button><button data-op="next" title="הבא (PageDown)">←</button></span>
-    ${S.songs.length ? `<select data-op="jump" aria-label="קפיצה לשיר">${S.songs.map((s, i) => `<option value="${i}"${i === S.idx ? " selected" : ""}>${i + 1}. ${esc(listTitle(s.title))}</option>`).join("")}</select>` : ""}
+    <span class="grp nav m"><button data-op="prev" title="הקודם (PageUp)">→</button><button data-op="next" title="הבא (PageDown)">←</button></span>
+    ${S.songs.length ? `<select class="m" data-op="jump" aria-label="קפיצה לשיר">${S.songs.map((s, i) => `<option value="${i}"${i === S.idx ? " selected" : ""}>${i + 1}. ${esc(listTitle(s.title))}</option>`).join("")}</select>` : ""}
     <span class="sep"></span>
     <span class="grp">${BGS.map(([b, label], i) => `<button data-bg="${b}" class="${S.bg === b ? "on" : ""}" title="${i + 1}">${label}</button>`).join("")}</span>
     <span class="sep"></span>
@@ -722,7 +722,8 @@ function renderOps() {
     <button data-op="week" title="פסוק, פרשה, בקשות תפילה">✏️ שקופיות השבוע</button>
     <button data-op="sermon" title="PowerPoint או PDF">📽️ ${S.sermon.length ? `דרשה (${S.sermon.length})${S.sermonSrc === "remote" ? " · מהדובר/ת" : ""}` : "טעינת דרשה"}</button>
     ${S.sermon.length ? `<button data-op="nosermon" title="הסרת הדרשה">✕</button>` : ""}
-    <button data-op="fs" title="F">⛶ מסך מלא</button>`;
+    <button data-op="fs" title="F">⛶ מסך מלא</button>
+    <i class="brk"></i><button class="ops-more m" data-op="more" aria-expanded="${ops.classList.contains("open")}">${ops.classList.contains("open") ? "✕ סגירה" : "⚙ עוד"}</button>`; // (phone only)
 }
 document.getElementById("ops").addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -730,6 +731,7 @@ document.getElementById("ops").addEventListener("click", (e) => {
   e.stopPropagation();
   if (b.dataset.bg) return setBg(b.dataset.bg);
   const op = b.dataset.op;
+  if (op === "more") { $("ops").classList.toggle("open"); renderOps(); return wakeOps(); }
   if (op === "next") next(); else if (op === "prev") prev();
   else if (op === "blank" || op === "logo" || op === "nobg") setMode(op);
   else if (op === "smaller") setSize(-0.08); else if (op === "bigger") setSize(0.08);
@@ -748,7 +750,13 @@ document.getElementById("ops").addEventListener("change", (e) => {
 function wakeOps() {
   $("ops").hidden = false; document.body.classList.remove("idle");
   clearTimeout(S.opsTimer);
-  S.opsTimer = setTimeout(() => { if (!$("ops").matches(":hover")) { $("ops").hidden = true; document.body.classList.add("idle"); } }, 3000);
+  // on a touch screen the last tapped place stays "hovered", which kept the bar open for good: only a real mouse holds it
+  const open = $("ops").classList.contains("open");
+  S.opsTimer = setTimeout(() => {
+    if (matchMedia("(hover: hover)").matches && $("ops").matches(":hover")) return;
+    $("ops").hidden = true; document.body.classList.add("idle");
+    if (open) { $("ops").classList.remove("open"); renderOps(); }
+  }, open ? 8000 : 3000);
 }
 document.addEventListener("mousemove", wakeOps);
 document.addEventListener("touchstart", wakeOps, { passive: true });

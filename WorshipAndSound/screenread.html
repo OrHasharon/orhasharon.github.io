@@ -115,6 +115,27 @@
     .ops .dot.on { background: #2e9e5b; }
     .ops .ic { vertical-align: -.18em; }
     .ops .ops-link { color: #e6bc6c; }
+    .ops .ops-more, .ops .brk { display: none; }
+    /* phone / tablet: one row (previous, next, song, more) so the words stay in sight; the settings open with "עוד" */
+    @media (max-width: 1000px), (max-height: 500px) {
+      .ops { gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); max-height: 50vh; max-height: 50dvh; overflow-y: auto; font-size: 14px; }
+      .ops > :not(.m) { display: none; }
+      .ops > .m { display: flex; order: 2; align-items: center; justify-content: center; }
+      .ops > select.m { display: block; flex: 1 1 0; min-width: 0; max-width: none; text-overflow: ellipsis; }
+      .ops.open > :not(.sep) { display: inline-flex; align-items: center; }
+      .ops.open > select { display: block; }
+      .ops.open > .brk { flex: 0 0 100%; height: 0; order: 1; }
+      .ops button, .ops select { min-height: 44px; padding: 4px 10px; white-space: nowrap; }
+      .ops .grp { flex-wrap: wrap; }
+      .ops > button { gap: 6px; }
+      .ops .nav button { min-width: 52px; font-size: 20px; }
+    }
+    @media (max-width: 400px) {
+      .ops { gap: 5px; font-size: 13px; }
+      .ops button, .ops select { padding: 4px 7px; }
+      .ops.open > .status { flex: 1 1 100%; justify-content: flex-start; }
+      .ops .grp { gap: 3px; }
+    }
   </style>
 </head>
 <body>
@@ -137,6 +158,6 @@
   <script src="chords.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="deck.js?v=13"></script>
-  <script src="screen.js?v=33"></script>
+  <script src="screen.js?v=34"></script>
 </body>
 </html>
