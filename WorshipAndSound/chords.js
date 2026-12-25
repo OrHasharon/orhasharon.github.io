@@ -226,7 +226,9 @@ function renderChordPro(content, shift = 0, { chords = true, key } = {}) {
 const ADONAI_RE = new RegExp(
   "(?<![\\u05D0-\\u05EA\\u0591-\\u05C7])((?:[ובלמהשכ][\\u0591-\\u05C7]*)?א[\\u0591-\\u05C7]*(?:\\[[^\\]]*\\])?)ד([\\u0591-\\u05C7]*)((?:\\[[^\\]]*\\])?)(נ[\\u0591-\\u05C7]*(?:\\[[^\\]]*\\])?י[\\u0591-\\u05C7]*)(?![\\u05D0-\\u05EA\\u0591-\\u05C7])", "g");
 const withVav = (t) => (t || "").replace(ADONAI_RE, (m, pre, dm, ch, rest) => pre + "ד" + dm.replace("\u05B9", "") + "ו" + (dm.includes("\u05B9") ? "\u05B9" : "") + ch + rest);
-const showTitle = (t) => withVav((t || "").replace(/\s*\([^()]*\)\s*$/, "").trim() || t || "");
+// a title whose God's-name "ה'" lost its mark on import ("אתה גיבור לעולם ה") gets it back, in the lists too
+const listTitle = (t) => (t || "").replace(/(\s)ה\s*$/, "$1ה'");
+const showTitle = (t0, t = listTitle(t0)) => withVav((t || "").replace(/\s*\([^()]*\)\s*$/, "").trim() || t || "");
 const cleanStr = (t) => (t || "").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "").replace(/[\u00A0\u2000-\u200A\u202F]/g, " ");
 // a chord row as a PDF or Word file may store it: fraction / division slashes ("A4⁄7"), small or full-width digits
 // and letters, invisible marks, "A4 / 7" with spaces — made plain before deciding whether the row is chords
@@ -236,8 +238,8 @@ const chordStr = (t) => cleanStr(t).normalize("NFKC").replace(/[⁄∕⧸／]/g,
 // ---------- lyrics → slides (PowerPoint + projection screen) ----------
 // lines that are never lyrics on a slide: credits and settings ("מילים ולחן: …", "נכתב ע״י …", "מפתח: E | קצב: 127bpm"),
 // a section mark written as text ("פזמון X2", "בית א'", "גשר:", "סולו"), and a row of chords only ("Gm", "Bm | / / / D")
-const SECTION_TEXT = /^(פזמון|פזמון\s*[אב]['׳]?|בית(\s*[א-ת0-9]['׳]?)?|גשר|מעבר|סיום|פתיחה|הקדמה|קודה|סולו|פרי\s*קורוס|אינטרו|intro|outro|chorus|pre-?chorus|verse(\s*\d+)?|bridge|tag|ending)\s*[:.]?$/i;
-const CREDITS = /^(מילים|לחן|מילים\s*ולחן|מילים\s*ו?לחן|נכתב|כתב|תרגום|עיבוד|ביצוע|מבצע|מפתח|סולם|קצב|מפעם|טמפו|key|capo|tempo|words|music|lyrics|written)(?=[\s:,.\-–]|$)|ע["״']י|bpm|קאפו\s*\d|capo\s*\d/i; // (\b doesn't work with Hebrew letters)
+const SECTION_TEXT = /^(פזמון|פזמון\s*[אב]['׳]?|בית(\s*:?\s*[א-ת0-9]['׳]?)?|גשר|מעבר|סיום|פתיחה|הקדמה|קודה|סולו|פרי\s*קורוס|אינטרו|intro|outro|chorus|pre-?chorus|verse(\s*\d+)?|bridge|tag|ending)\s*[:.]?$/i;
+const CREDITS = /^(מילים|לחן|מילים\s*ולחן|מילים\s*ו?לחן|נכתב|כתב|תרגום|עיבוד|ביצוע|מבצע|מפתח|סולם|קצב|מפעם|טמפו|key|capo|tempo|words|music|lyrics|written)(?=[\s:,.\-–]|$)|ע["״']י|bpm|קאפו\s*\d|capo\s*\d|(^|[\s,])עברית\s*[-–:]|^page\s+\d+\s+of\s+\d+$/i; // (\b doesn't work with Hebrew letters)
 function isSlideLine(line) {
   const t = chordStr(line.replace(/[֑-ׇ]/g, "")).trim();
   if (SECTION_TEXT.test(t) || CREDITS.test(t)) return false;
@@ -248,9 +250,30 @@ function isSlideLine(line) {
   return true;
 }
 
+// A word the chord sheet stretches with hyphens ("ה - ל - לי", "ל -ך", "הל--לויה") is one word on a slide. A hyphen
+// between whole words ("יום חדש – הללויה") stays: only a lone letter beside it, or a run of hyphens inside a word, is a stretch.
+const LTR1 = "[א-ת][\\u0591-\\u05C7]*";
+const STRETCH_RE = new RegExp(`(?<=(?:^|[\\s\\-–—])${LTR1})(?:\\s+[-–—]\\s*|\\s*[-–—]\\s+)(?=[א-ת])|(?<=[א-ת][\\u0591-\\u05C7]*)(?:\\s+[-–—]\\s*|\\s*[-–—]\\s+)(?=${LTR1}(?:$|[\\s,.;:!?\\-–—]))`, "g");
+const bareWord = (t) => t.replace(/[\u0591-\u05C7]/g, "");
+function joinStretched(line) {
+  return line.replace(STRETCH_RE, "").replace(/[א-ת][^\s,.;:!?]*(?:[-–—]{2,})[^\s,.;:!?]*[א-ת][\u0591-\u05C7]*/g, (w) => {
+    const p = w.split(/[-–—]+/).filter(Boolean);
+    // whole words with a double hyphen ("שר--שלום") stay apart: a stretch has a lone letter, or is a stretched "הללויה"
+    if (!p.some((x) => bareWord(x).length === 1) && !bareWord(p.join("")).startsWith("הללו")) return w;
+    // the same letter sung again ("א---א---דוני", "ישוע---ע-ע") is written once
+    return p.reduce((out, x) => {
+      const o = bareWord(out), b = bareWord(x);
+      if (o && [...o].every((ch) => ch === b[0])) return x;
+      if (o && [...b].every((ch) => ch === o[o.length - 1])) return out;
+      return out + x;
+    }, "");
+  });
+}
+
 // stanzas of clean lyric lines, each tagged with its section label ({פזמון}) if any
 function lyricStanzas(content) {
   content = repaired(content);
+  const hebrewSong = HEB.test(content);
   const stanzas = [{ label: "", lines: [] }];
   for (const raw0 of content.split("\n")) {
     const raw = /^\s*\{.*\}\s*$/.test(raw0) ? raw0 : withVav(raw0);
@@ -264,18 +287,20 @@ function lyricStanzas(content) {
     const repeated = line !== noChords;
     if (!line) { if (stanzas[stanzas.length - 1].lines.length) stanzas.push({ label: "", lines: [] }); continue; }
     if (!/[\u05D0-\u05EAa-zA-Z]{2}/.test(line.replace(/[\u0591-\u05C7]/g, ""))) continue; // chord-only rows (niqqud ignored)
+    // the original's name in brackets above a Hebrew song ("(10,000 Reasons)") is a heading, not words to sing
+    if (hebrewSong && stanzas.length === 1 && !stanzas[0].lines.length && /^\([^א-ת]*\)$/.test(line)) continue;
     if (!isSlideLine(line)) {
       // a section mark written as text ("\u05E4\u05D6\u05DE\u05D5\u05DF X2", "\u05D1\u05D9\u05EA \u05D1'", "\u05D2\u05E9\u05E8:") still separates the sections
       // and names the next one (so a "\u05E4\u05D6\u05DE\u05D5\u05DF" mark tells which section is the chorus)
       const mark = line.replace(/[\u0591-\u05C7]/g, "").trim();
       if (SECTION_TEXT.test(mark)) {
         if (stanzas[stanzas.length - 1].lines.length) stanzas.push({ label: "", lines: [] });
-        stanzas[stanzas.length - 1].label = mark.replace(/[:.]$/, "");
+        stanzas[stanzas.length - 1].label = mark.replace(/[:.]$/, "").replace(/\s*:\s*/, " ");
       }
       continue;
     }
     if (repeated) stanzas[stanzas.length - 1].repeat = true;
-    stanzas[stanzas.length - 1].lines.push(line);
+    stanzas[stanzas.length - 1].lines.push(joinStretched(line));
   }
   return stanzas.filter((s) => s.lines.length);
 }
@@ -380,7 +405,9 @@ function withChorus(st, title) {
 }
 
 // split a stanza into slides of at most 4 lines, as evenly as possible (5 -> 3+2, not 4+1)
+// five short lines stay together on one slide ("אתה אל רם / על פני / כל העולם / …")
 function chunks(lines, max = 4) {
+  if (max === 4 && lines.length === 5 && lines.every((l) => bareWord(l).length <= 22)) max = 5;
   const n = Math.ceil(lines.length / max), size = Math.ceil(lines.length / n), out = [];
   for (let i = 0; i < lines.length; i += size) out.push(lines.slice(i, i + size));
   return out;

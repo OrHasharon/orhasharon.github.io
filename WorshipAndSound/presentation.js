@@ -109,7 +109,7 @@ function ptCard(m, { next = false } = {}) {
   const iso = m.iso, items = itemsFor(iso).filter((i) => i.songs);
   const info = PT.info[iso], can = ptCanManage(iso);
   const songs = next ? "" : items.length
-    ? `<ol class="pt-songs">${items.map((i) => `<li>${quietItem(i.songs) ? "🍞 " : ""}${esc(i.songs.title)}</li>`).join("")}</ol>`
+    ? `<ol class="pt-songs">${items.map((i) => `<li>${quietItem(i.songs) ? "🍞 " : ""}${esc(listTitle(i.songs.title))}</li>`).join("")}</ol>`
     : `<p class="pt-empty">אין עדיין שירים בסשן${can ? ` · <button class="link-btn" data-pt="session" data-iso="${iso}">פתיחת הסשן</button>` : ""}</p>`;
   const sermon = PT.missing ? "" : info?.file_name
     ? `<p class="pt-sermon ok">${/\.pptx$/i.test(info.file_path || info.file_name) ? "📽️" : "📄"} ${esc(info.file_name)} <small>· הועלה${info.uploaded_by ? ` ע״י ${esc(whoName(info.uploaded_by))}` : ""} ${ptWhen(info.uploaded_at)}</small></p>`

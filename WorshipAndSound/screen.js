@@ -708,7 +708,7 @@ function renderOps() {
     ${S.meetings.length ? `<select data-op="meeting" aria-label="המפגש">${S.meeting ? "" : `<option value="${S.date}" selected>${day()}</option>`}${meetingOptions().map((m) => `<option value="${m.iso}"${m.iso === S.date ? " selected" : ""}>${esc(meetingKind(m))} ${m.iso.split("-").reverse().slice(0, 2).join("/")}</option>`).join("")}</select>` : S.date ? ` · ${day()}` : ""}
     <span class="sep"></span>
     <span class="grp"><button data-op="prev" title="הקודם (PageUp)">→</button><button data-op="next" title="הבא (PageDown)">←</button></span>
-    ${S.songs.length ? `<select data-op="jump" aria-label="קפיצה לשיר">${S.songs.map((s, i) => `<option value="${i}"${i === S.idx ? " selected" : ""}>${i + 1}. ${esc(s.title)}</option>`).join("")}</select>` : ""}
+    ${S.songs.length ? `<select data-op="jump" aria-label="קפיצה לשיר">${S.songs.map((s, i) => `<option value="${i}"${i === S.idx ? " selected" : ""}>${i + 1}. ${esc(listTitle(s.title))}</option>`).join("")}</select>` : ""}
     <span class="sep"></span>
     <span class="grp">${BGS.map(([b, label], i) => `<button data-bg="${b}" class="${S.bg === b ? "on" : ""}" title="${i + 1}">${label}</button>`).join("")}</span>
     <span class="sep"></span>

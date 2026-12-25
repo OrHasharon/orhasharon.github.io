@@ -1151,7 +1151,7 @@ function importReportHtml() {
         : `✓ ${f.added ? `נוספו ${f.added}` : ""}${f.added && f.updated ? ", " : ""}${f.updated ? `עודכנו ${f.updated}` : ""}${!f.added && !f.updated ? "לא נשמר אף שיר" : ""}${f.failed ? ` · ${f.failed} לא נשמרו` : ""}`}</div>
       ${f.manual ? `<div class="ir-songs"><button class="btn" data-song-type="${esc(f.manual)}">✍️ הקלדת השיר מהתמונה</button></div>` : ""}
       ${f.warnings.map((w) => `<div class="ir-warn">⚠ ${esc(w)}</div>`).join("")}
-      ${f.saved?.length ? `<div class="ir-songs">${f.saved.map((s) => `<button class="idx-song" data-song="${s.id}">${esc(s.title)}</button>`).join("")}</div>` : ""}
+      ${f.saved?.length ? `<div class="ir-songs">${f.saved.map((s) => `<button class="idx-song" data-song="${s.id}">${esc(listTitle(s.title))}</button>`).join("")}</div>` : ""}
     </div>`).join("")}
   </div>`;
 }
@@ -1301,7 +1301,7 @@ function searchResultsHtml() {
   const list = nq ? songsState.list.filter((s) => inTitle(s) || norm(s.content).includes(nq)) : [];
   if (!list.length) return `<p class="status">לא נמצאו שירים</p>`;
   return `<div class="search-results">${list.sort((a, b) => (inTitle(b) - inTitle(a)) || a.title.localeCompare(b.title, "he"))
-    .slice(0, 50).map((s) => `<button class="idx-song" data-song="${s.id}">${esc(s.title)}${sameName(s) ? `<small class="first-line"> · ${esc(firstLine(s))}</small>` : ""}${sourceHtml(s)}</button>`).join("")}</div>`;
+    .slice(0, 50).map((s) => `<button class="idx-song" data-song="${s.id}">${esc(listTitle(s.title))}${sameName(s) ? `<small class="first-line"> · ${esc(firstLine(s))}</small>` : ""}${sourceHtml(s)}</button>`).join("")}</div>`;
 }
 
 // alphabetical index grouped by first letter, titles only
@@ -1316,7 +1316,7 @@ function songIndex(list) {
   return `<details class="uploads all-songs"><summary>כל השירים לפי א״ב (${list.length})</summary>
     <nav class="idx-letters">${[...groups.keys()].map((l, i) => `<a href="#idx-${i}">${esc(l)}</a>`).join("")}</nav>
     <div class="song-index">${[...groups].map(([letter, songs], i) => `<section class="idx-group" id="idx-${i}"><h3>${esc(letter)}</h3>
-    ${songs.map((s) => `<button class="idx-song" data-song="${s.id}">${esc(s.title)}${sameName(s) ? `<small class="first-line"> · ${esc(firstLine(s))}</small>` : ""}</button>`).join("")}</section>`).join("")}</div></details>`;
+    ${songs.map((s) => `<button class="idx-song" data-song="${s.id}">${esc(listTitle(s.title))}${sameName(s) ? `<small class="first-line"> · ${esc(firstLine(s))}</small>` : ""}</button>`).join("")}</section>`).join("")}</div></details>`;
 }
 
 // upload moment in Israel time: "13.11.2026 14:05"

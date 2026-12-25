@@ -54,7 +54,7 @@ function renderSetlistDialog() {
     ${items.length ? `<ol class="sl-list">${items.map((it, k) => `<li>
         <div class="sl-row">
           <span class="sl-num">${k + 1}</span>
-          <button class="sl-title" data-open-song="${it.song_id}">${esc(it.songs?.title || "שיר שנמחק")}</button>
+          <button class="sl-title" data-open-song="${it.song_id}">${esc(listTitle(it.songs?.title) || "שיר שנמחק")}</button>
           ${it.songs && songKeyOf(it.songs) ? `<small dir="ltr">${esc(keyName(songKeyOf(it.songs)))}</small>` : ""}
           <span class="sl-tools">
             <button data-sl-move="${it.id}" data-dir="-1" ${k === 0 ? "disabled" : ""} title="למעלה">▲</button>
@@ -100,7 +100,7 @@ function renderSlHits() {
   const inSet = new Set(itemsFor(setlist.openDate).map((i) => i.song_id));
   const hits = songsState.list.filter((s) => !inSet.has(s.id) && plainTitle(s.title).includes(q)).slice(0, 8);
   box.innerHTML = hits.length
-    ? `<ul class="sl-hits">${hits.map((s) => `<li><button class="link-btn" data-sl-quickadd="${s.id}">➕ ${esc(s.title)}${songKeyOf(s) ? ` <small dir="ltr">${esc(keyName(songKeyOf(s)))}</small>` : ""}</button></li>`).join("")}</ul>`
+    ? `<ul class="sl-hits">${hits.map((s) => `<li><button class="link-btn" data-sl-quickadd="${s.id}">➕ ${esc(listTitle(s.title))}${songKeyOf(s) ? ` <small dir="ltr">${esc(keyName(songKeyOf(s)))}</small>` : ""}</button></li>`).join("")}</ul>`
     : `<p class="hint">לא נמצא שיר בשם הזה. שיר חדש מוסיפים בלשונית "שירים" ← "+ שיר חדש".</p>`;
 }
 document.addEventListener("input", (e) => {
@@ -115,7 +115,7 @@ function addToSetlistDialog(song) {
   const d = dialogEl();
   d.innerHTML = `<div class="sl-box">
     <button class="sl-close" data-close-setlist aria-label="סגירה">✕</button>
-    <h2>הוספת "${esc(song.title)}" לסשן הלל</h2>
+    <h2>הוספת "${esc(listTitle(song.title))}" לסשן הלל</h2>
     <label class="field">מפגש<select id="sl-date">${upcoming.map((m) => `<option value="${m.iso}">${meetingKind(m)} · ${m.dateText.slice(0, 5)} · ${esc(m.place)}</option>`).join("")}</select></label>
     <label class="field">הערה (לא חובה)<input id="sl-new-note" placeholder="למשל: בסולם D, פזמון פעמיים"></label>
     <div class="sl-actions"><button class="btn" data-sl-add="${song.id}">הוספה</button></div>
@@ -638,7 +638,7 @@ function shiftWarnHtml(items) {
   if (!live.shiftWarn || !moved.length || syncLocksKey()) return "";
   const list = moved.map((i) => {
     const base = songKeyOf(i.songs), n = live.shift[i.id];
-    return `${esc(i.songs.title)}: ${base ? `<b dir="ltr">${esc(keyName(transposeChord(base, n, prefersFlats(base, n))))}</b> במקום <b dir="ltr">${esc(keyName(base))}</b>` : `${n > 0 ? "+" : "−"}${n * n === 1 ? "½" : Math.abs(n) / 2} טון`}`;
+    return `${esc(listTitle(i.songs.title))}: ${base ? `<b dir="ltr">${esc(keyName(transposeChord(base, n, prefersFlats(base, n))))}</b> במקום <b dir="ltr">${esc(keyName(base))}</b>` : `${n > 0 ? "+" : "−"}${n * n === 1 ? "½" : Math.abs(n) / 2} טון`}`;
   }).join(" · ");
   return `<div class="live-away live-shift-warn">⚠ לא בסולם המקורי (נשמר מפתיחה קודמת): ${list}
     <button class="tool" data-live="shiftreset">הכל לסולם המקורי</button><button class="tool" data-live="shiftkeep">להשאיר</button></div>`;
