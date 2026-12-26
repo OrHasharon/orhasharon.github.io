@@ -194,9 +194,9 @@ declare
 begin
   if tg_table_name = 'duty_editors' then
     nm := coalesce(nullif(trim(r ->> 'display_name'), ''), r ->> 'email');
-    select string_agg(case x when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into plus from
+    select string_agg(case x when 'next' then 'האסיפה הקרובה' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into plus from
       (select jsonb_array_elements_text(coalesce(n -> 'roles', '[]')) x except select jsonb_array_elements_text(coalesce(o -> 'roles', '[]'))) q;
-    select string_agg(case x when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into minus from
+    select string_agg(case x when 'next' then 'האסיפה הקרובה' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into minus from
       (select jsonb_array_elements_text(coalesce(o -> 'roles', '[]')) x except select jsonb_array_elements_text(coalesce(n -> 'roles', '[]'))) q;
     if plus is not null then perform or_hasharon_worship.log_add(null, 'users', 'add', null, nm || ': ' || plus); end if;
     if minus is not null then perform or_hasharon_worship.log_add(null, 'users', 'remove', null, nm || ': ' || minus); end if;
@@ -283,7 +283,7 @@ create or replace function or_hasharon_worship.sermon_link(d date)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare t uuid;
 begin
-  if not or_hasharon_worship.is_sermon_editor() then raise exception 'not allowed' using errcode = '42501'; end if;
+  if not (or_hasharon_worship.is_sermon_editor() or or_hasharon_worship.has_role('next')) then raise exception 'not allowed' using errcode = '42501'; end if;
   insert into or_hasharon_worship.sermon_links (meeting_date) values (d) on conflict (meeting_date) do nothing;
   select token into t from or_hasharon_worship.sermon_links where meeting_date = d;
   return t;
@@ -296,7 +296,7 @@ begin
 end $$;
 
 -- ---------- every tab of the management site has its permission (2026-12-26) ----------
--- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = duty / meetings / sermons / logs; an admin has everything.
+-- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next / duty / meetings / sermons / logs; an admin has everything.
 -- "האסיפה הקרובה" and "ארכיון מצגות" are open to whoever has any of them, so those people read (never write) what the two tabs show.
 create or replace function or_hasharon_worship.has_role(r text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -394,13 +394,18 @@ revoke all on function or_hasharon_worship.log_series() from public, anon, authe
 drop trigger if exists audit on or_hasharon_worship.sermon_series;
 create trigger audit after insert or update on or_hasharon_worship.sermon_series for each row execute function or_hasharon_worship.log_series();
 
--- choosing a speaker: the names of everyone known to the community, and one person's phone / e-mail for the WhatsApp message
+-- choosing a speaker: only whoever has the "דרשות" role (an admin has every role), not the whole community (Uriya, 26.12); a guest's name is typed in.
+-- And one person's phone / e-mail for the WhatsApp message
 create or replace function or_hasharon_worship.sermon_people() returns text[]
 language sql stable security definer set search_path = '' as $$
   select case when or_hasharon_worship.has_role('sermons') then coalesce((select array_agg(distinct n) from (
-    select trim(name) n from or_hasharon_worship.members where active
-    union select trim(name) from or_hasharon_worship.site_members where status = 'approved'
-    union select trim(name) from or_hasharon_worship.site_phones) x where n <> ''), '{}') end;
+    select trim(coalesce(m.name, s.name, u.display_name, d.display_name)) n
+    from (select lower(email) mail from or_hasharon_worship.allowed_users where is_admin
+          union select lower(email) from or_hasharon_worship.duty_editors where 'sermons' = any(roles)) r
+    left join or_hasharon_worship.allowed_users u on lower(u.email) = r.mail
+    left join or_hasharon_worship.members m on m.id = u.member_id
+    left join or_hasharon_worship.site_members s on lower(s.email) = r.mail
+    left join or_hasharon_worship.duty_editors d on lower(d.email) = r.mail) x where n <> ''), '{}') end;
 $$;
 create or replace function or_hasharon_worship.sermon_contact(p_name text) returns json
 language sql stable security definer set search_path = '' as $$
@@ -456,6 +461,17 @@ revoke all on function or_hasharon_worship.sermon_invite(uuid) from public;
 revoke all on function or_hasharon_worship.sermon_respond(uuid, boolean, text) from public;
 grant execute on function or_hasharon_worship.sermon_invite(uuid) to anon, authenticated;
 grant execute on function or_hasharon_worship.sermon_respond(uuid, boolean, text) to anon, authenticated;
+
+-- ---------- the role "האסיפה הקרובה" ("next", 2026-12-26): writes the parasha, the Lord's Supper and the prayer requests ----------
+-- The worship team keeps writing them too (its own policies stay as they are). No other table opens for writing.
+do $do$ declare t text; begin
+  foreach t in array array['meeting_texts','prayer_requests'] loop
+    execute format('drop policy if exists "next role adds" on or_hasharon_worship.%I', t);
+    execute format('create policy "next role adds" on or_hasharon_worship.%I for insert to authenticated with check (or_hasharon_worship.has_role(''next''))', t);
+    execute format('drop policy if exists "next role edits" on or_hasharon_worship.%I', t);
+    execute format('create policy "next role edits" on or_hasharon_worship.%I for update to authenticated using (or_hasharon_worship.has_role(''next'')) with check (or_hasharon_worship.has_role(''next''))', t);
+  end loop;
+end $do$;
 
 notify pgrst, 'reload schema';
 select status, count(*) from or_hasharon_worship.site_members group by 1;

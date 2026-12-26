@@ -105,6 +105,7 @@ function srOptions() {
   const all = k === "speaker" ? SR.people.filter((n) => !GROUPS.includes(n)).sort((a, b) => a.localeCompare(b, "he")) : SR.series.filter((s) => s.open).map((s) => s.name);
   const hit = all.filter((n) => words.every((w) => srPlain(n).includes(w))), exact = all.some((n) => srPlain(n) === srPlain(raw));
   el.querySelector(".sr-opts").innerHTML = hit.map((n) => `<div class="sr-opt"><button type="button" data-sr-set="${esc(n)}"${n === cur ? ' aria-current="true"' : ""}>${esc(n)}</button>${k === "series" ? `<button type="button" class="sr-end" data-sr-end="${esc(n)}" aria-label="הסדרה ${esc(n)} הסתיימה">הסתיימה</button>` : ""}</div>`).join("")
+    + (k === "speaker" && !raw ? `<p class="hint">מופיע כאן מי שיש לו/ה תפקיד "דרשות". לדובר/ת אורח/ת: כותבים את השם למעלה.</p>` : "")
     + (raw && !exact ? `<div class="sr-opt"><button type="button" class="sr-new" data-sr-set="${esc(raw)}" data-new>➕ ${k === "speaker" ? "שם חדש" : "סדרה חדשה"}: ${esc(raw)}</button></div>` : "")
     + (!hit.length && !raw ? `<p class="sr-none">אין עדיין רשימה. כותבים שם למעלה.</p>` : "")
     + (cur && !raw ? `<div class="sr-opt"><button type="button" class="sr-none" data-sr-set="">בלי סדרה</button></div>` : "");
