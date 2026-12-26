@@ -235,7 +235,6 @@
 /* users */
 .users-table { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px; }
 .add-user { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
-.add-user input[type=email] { font: inherit; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 240px; }
 .noaccess { margin-top: 14px; color: var(--ink); }
 
 .email-login { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -348,10 +347,6 @@
 
 .matrix .add-inst { font-size: .85rem; white-space: nowrap; }
 
-.users-table .u-phone, .users-table .u-member { font: inherit; font-size: .88rem; color: var(--ink); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
-.users-table .u-phone { width: 130px; }
-.users-table .u-member option { background: #111827; }
-[data-theme="light"] .users-table .u-member option { background: #fff; }
 .btn.wa { background: #25d366; color: #fff; text-decoration: none; }
 .sl-actions a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
@@ -701,27 +696,33 @@ main > .tabs button { white-space: nowrap; flex: none; }
 [data-theme="light"] .clash { color: #b3261e; }
 
 /* the management tab: the log of changes (manage.js) */
-.lg-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.lg-views .history-btn { min-height: 40px; }
-.lg-views .history-btn[aria-pressed="true"] { font-weight: 700; }
-.lg-search { width: 100%; max-width: 420px; min-height: 44px; font: inherit; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
-[data-theme="light"] .lg-search { background: #fff; }
-.lg-day { margin: 24px 0 4px; font-size: 1rem; color: var(--accent-ink); }
-.lg-list { list-style: none; margin: 0; padding: 0; }
-.lg-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(90px, 180px); gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.lg-row time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.lg-body { margin: 0; overflow-wrap: anywhere; }
-.lg-verb { font-weight: 700; margin-inline-end: 4px; }
-.lg-good { color: #7ddba0; } .lg-bad { color: #ffb4a8; } .lg-same { color: #a9c7f5; }
-[data-theme="light"] .lg-good { color: #17683a; } [data-theme="light"] .lg-bad { color: #b3261e; } [data-theme="light"] .lg-same { color: #1f4f96; }
-.lg-meet { color: var(--muted); white-space: nowrap; margin-inline-start: 6px; }
-.lg-detail { margin: 4px 0 0; color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
-.lg-detail summary { cursor: pointer; padding: 4px 0; } .lg-detail p { margin: 0; white-space: pre-line; }
-.lg-who { text-align: end; overflow-wrap: anywhere; }
-#log-list [data-log-more] { margin-top: 16px; }
-@media (max-width: 600px) {
-  .lg-row { grid-template-columns: 48px minmax(0, 1fr); gap: 2px 10px; }
-  .lg-who { grid-column: 2; text-align: start; color: var(--muted); font-size: .9rem; }
-}
 #manage .team-section { max-width: 1000px; }
 .u-rename { min-width: 40px; min-height: 40px; }
+/* the sermons tab (sermons.js) */
+.sr-table td { vertical-align: middle; height: 48px; overflow-wrap: anywhere; } .sr-table td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sr-table b { font-weight: 600; } .sr-table small, .sr-none { color: var(--muted); } .sr-table a { color: var(--accent-ink); }
+.sr-act div { display: flex; flex-wrap: wrap; gap: 4px 18px; } .sr-act .link-btn { position: relative; min-height: 32px; display: inline-flex; align-items: center; } .sr-act .sr-armed { color: #ff9d8a; font-weight: 700; } [data-theme="light"] .sr-act .sr-armed { color: #a3261a; }
+.sr-in { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; } .sr-act label:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 600px) { .sr-wide, .sr-old small { display: none; } .sr-act div { flex-direction: column; gap: 0; } .sr-act .link-btn { min-height: 40px; } }
+.adm-one { padding: 0; } .pt-h { font-size: 1.25rem; margin: 26px 0 8px; } .pt-old td:nth-child(3) { max-width: 520px; }
+@media (min-width: 1000px) { .sr-act div { flex-wrap: nowrap; } .sr-act .link-btn { white-space: nowrap; } } @media (max-width: 600px) { .pt-old .sr-act div { gap: 10px; } .sr-act .link-btn { line-height: 1.25; } }
+/* the coming meeting: who preaches, who is on duty and where, always in view */
+.nc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 12px; }
+.nc-facts > div { padding: 12px 16px; min-width: 0; } .nc-facts > div + div { border-inline-start: 1px solid var(--line); }
+.nc-facts dt { color: var(--muted); font-size: .85rem; } .nc-facts dd { margin: 2px 0 0; font-weight: 600; font-size: 1.08rem; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .nc-facts { grid-template-columns: minmax(0, 1fr); } .nc-facts > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; padding: 9px 14px; } .nc-facts > div + div { border-inline-start: 0; border-top: 1px solid var(--line); } .nc-facts dd { margin: 0; } }
+.nc-facts dd small { display: block; font-weight: 400; color: var(--muted); font-size: .88rem; }
+.sr-pick { text-align: start; cursor: pointer; position: relative; padding-inline-end: 24px !important;  font: inherit; font-size: .92rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 130px; max-width: 200px; min-height: 38px; } .sr-pick.none { color: var(--accent-ink); }
+@media (max-width: 760px) { /* the coming meetings: a block per meeting, so the lists have room */
+  .sr-next, .sr-next tbody { display: block; } .sr-next thead { display: none; }
+  .sr-next tr { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .sr-next td:not(.sr-wide) { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; height: auto; border: 0; padding: 0; } .sr-next td.sr-wide { display: none; }
+  .sr-next td::before { content: attr(data-l); color: var(--muted); font-size: .85rem; } .sr-next .sr-pick { max-width: none; min-height: 42px; } .sr-next .sr-act div { flex-direction: row; gap: 4px 18px; } }
+.sr-pick::after { content: ""; position: absolute; inset-inline-end: 10px; top: calc(50% - 5px); width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.sr-next .assign { min-height: 34px; background: none; font: inherit; font-size: .9rem; justify-self: start; } .sr-next .person { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
+.sr-next .person button { min-width: 30px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; } .sr-next .person .sr-wa { color: #25d366; font-size: 1.05rem; } [data-theme="light"] .sr-next .person .sr-wa { color: #0f7a3a; }
+.sr-pop { position: fixed; z-index: 60; width: min(320px, calc(100vw - 16px)); background: var(--bg); color: var(--ink); border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.5); padding: 10px; }
+.sr-pop input { width: 100%; min-height: 42px; font: inherit; font-size: 1rem; color: var(--ink); background: rgba(127,127,127,.1); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.sr-opts { max-height: min(300px, 44vh); overflow-y: auto; margin-top: 8px; } .sr-opt { display: flex; align-items: center; gap: 6px; }
+.sr-opt button { font: inherit; color: var(--ink); background: none; border: 0; border-radius: 8px; min-height: 40px; padding: 6px 10px; cursor: pointer; text-align: start; overflow-wrap: anywhere; } .sr-opt [data-sr-set] { flex: 1; min-width: 0; }
+.sr-opt button:hover, .sr-opt button:focus-visible { background: rgba(214,164,74,.18); } .sr-opt [aria-current] { font-weight: 700; color: var(--accent-ink); } .sr-opt .sr-new { color: var(--accent-ink); } .sr-opt .sr-end { font-size: .85rem; color: var(--muted); flex: none; } .sr-opt .sr-none { color: var(--muted); }

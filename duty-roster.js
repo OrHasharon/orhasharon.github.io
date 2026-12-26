@@ -1,4 +1,4 @@
-// The duty roster editor ("שיבוצים") — shared by duty-send.html (Michal, private key) and admin.html (admins, signed in).
+// The duty roster editor ("שיבוצים") — shared by duty-send.html (Michal, private key) and the management site (admins, signed in).
 // duty.sql → duty_roster wins over the Google Sheet and data/duty.json: teams per meeting, add / delete meetings, place, kind.
 // Also downloads the next 3 months as a PDF (print → "save as PDF") or a 16:9 slide (PNG) for the community presentation.
 // Needs schedule.js (loadMeetings, upcomingMeetings, meetingKind, HE_DAYS).
@@ -8,7 +8,7 @@
 //     teams()      → Promise<[{name, phones}]>  (phones = how many; 0 = red "no phone")
 //     teamsHint    — html under the list (where new teams get their phones)
 //     onSaved()    — after every save (e.g. refresh the reminders tab)
-//     noAdd        — hide "+ מפגש חדש" (admin.html: meetings are added in the "אסיפות שבת" tab)
+//     noAdd        — hide "+ מפגש חדש" (management site: meetings are added in the "אסיפות שבת" tab)
 //   })  → { reload() }
 function dutyRosterEditor(el, opts) {
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

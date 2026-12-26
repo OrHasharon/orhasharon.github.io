@@ -1,16 +1,14 @@
-// Entry to the community site by phone number (site_access.sql). The list of numbers is kept in
-// Supabase and never reaches the browser: site_enter() answers yes/no for one number and logs the attempt with the
-// device and IP address. A device that entered is remembered, and re-checked quietly on every visit (a number
-// removed from the list is locked out on its next visit). Admins sign in with Google on admin.html (this site),
-// which opens the site too (it sets oh-access = "admin").
-// Until site_access.sql runs, the old entry code still works (the function doesn't exist yet → 404).
-(function () {
-  const KEY = "oh-access", PHONE = "oh-phone", DEV = "oh-dev";
-  const OLD_HASH = "cbd02d97b0731d88c78d30c20d90492b2d4c3f2f983931c38fef2dedc7ce48d4"; // sha-256 of the old code
-  const API = "https://pualpwrkztjzhgpaqudm.supabase.co/rest/v1/rpc/site_enter";
-  const ANON = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
+// Entry to the community site with a Google account (site_members.sql). Whoever is approved goes straight in; anyone else
+// fills in a name and a phone, and an admin approves the request in the "משתמשים" tab of the management site. There is no entry by phone number any more.
+// A device that was let in is remembered (localStorage "oh-access") and quietly checked again on every visit: whoever was
+// removed is locked out on their next visit. Signing in on the management site counts here too (same Google session).
+(() => {
+  const KEY = "oh-access", OLD_PHONE = "oh-phone", DEV = "oh-dev", BACK = "oh-admin-login"; // BACK = where Google's answer goes (index.html)
+  const URL_ = "https://pualpwrkztjzhgpaqudm.supabase.co", ANON = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
+  const SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // ---------- what device is this (as far as a browser can tell) ----------
   async function deviceName() {
@@ -31,11 +29,10 @@
     return [os, model, browser, `${screen.width}×${screen.height}`, "#" + id].filter(Boolean).join(" · ");
   }
 
-  // → { ok, name, reason } | { missing: true } (no function yet) | null (offline / error)
-  // the admins' names for the "not on the list" message (site_admins.sql); the current list if that isn't there yet
+  // the names of the admins to turn to
   async function adminNames() {
     try {
-      const r = await fetch(API.replace("site_enter", "site_admin_names"), {
+      const r = await fetch(URL_ + "/rest/v1/rpc/site_admin_names", {
         method: "POST", headers: { apikey: ANON, "Content-Type": "application/json", "Content-Profile": "or_hasharon_worship" }, body: "{}",
       });
       const names = r.ok ? await r.json() : null;
@@ -44,117 +41,141 @@
     return ["אוריה", "נעמי", "ליה"];
   }
   const andList = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " ו" + a[a.length - 1] : a[0] || "");
-  const notListed = async () => `הינך חבר קהילת אור השרון, או שחלה טעות בזיהוי מספרך? נא פנה לאדמין: ${andList(await adminNames())}.`;
 
-  async function check(phone, kind) {
+  // ---------- the signed-in person ----------
+  let client = null;
+  const ready = new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = SDK; s.async = true;
+    s.onload = () => { try { client = window.supabase.createClient(URL_, ANON, { db: { schema: "or_hasharon_worship" } }); } catch {} resolve(client); };
+    s.onerror = () => resolve(null);
+    document.head.append(s);
+  });
+  // → { data, error }; used by app.js for the duty swap too
+  window.ohRpc = async (fn, args = {}) => { const c = await ready; return c ? c.rpc(fn, args) : { data: null, error: { message: "offline" } }; };
+
+  // → { status: "anon" | "none" | "pending" | "declined" | "approved", name, phone, admin, email, full } | null (offline / error)
+  async function whoAmI(kind) {
+    const c = await ready;
+    if (!c) return null;
     try {
-      const r = await fetch(API, {
-        method: "POST",
-        headers: { apikey: ANON, "Content-Type": "application/json", "Content-Profile": "or_hasharon_worship" },
-        body: JSON.stringify({ p_phone: phone, p_device: await deviceName(), p_kind: kind }),
-      });
-      if (r.status === 404) return { missing: true };
-      return r.ok ? await r.json() : null;
+      const { data: { session }, error } = await c.auth.getSession(); // (also reads Google's answer from the address)
+      if (!session) return error ? null : { status: "anon" };
+      const r = await c.rpc("site_me", { p_device: await deviceName(), p_kind: kind });
+      if (r.error) return null;
+      return { ...r.data, email: session.user.email, full: session.user.user_metadata?.full_name || "" };
     } catch { return null; }
   }
-
-  async function sha256(text) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  function letIn(me) {
+    window.ohMe = me;
+    set(KEY, me.admin ? "admin" : "member"); set(OLD_PHONE, null);
+    document.documentElement.classList.remove("locked");
+    document.getElementById("gate")?.remove();
+    if (me.admin) requestsBadge(me.pending || 0);
   }
 
-  // the site (app.js) reports an opened video: who (the phone this device entered with) watched what (site_views.sql).
-  // Admins without a phone on this device aren't logged. Fire and forget: a failure never bothers the viewer.
+  // the site (app.js) reports an opened video: who watched what (admins aren't logged). A failure never bothers the viewer.
   window.ohLogView = async (v) => {
-    const phone = get(PHONE);
-    if (!phone || !v?.id) return;
-    try {
-      await fetch(API.replace("site_enter", "site_view"), {
-        method: "POST", keepalive: true,
-        headers: { apikey: ANON, "Content-Type": "application/json", "Content-Profile": "or_hasharon_worship" },
-        body: JSON.stringify({ p_phone: phone, p_video: v.id, p_title: v.type === "hallel" ? "הלל" : v.title || "", p_date: v.date || null, p_type: v.type || null, p_device: await deviceName() }),
-      });
-    } catch {}
+    if (!v?.id || get(KEY) !== "member") return;
+    try { await window.ohRpc("site_view_me", { p_video: v.id, p_title: v.type === "hallel" ? "הלל" : v.title || "", p_date: v.date || null, p_type: v.type || null, p_device: await deviceName() }); } catch {}
   };
 
-  const access = get(KEY), saved = get(PHONE);
-  if (access === "admin") { adminButton(); return; } // signed in as an admin (admin.html)
-  if (saved) {
-    // open straight away; the quiet re-check only closes the site when the number was taken off the list
-    check(saved, "visit").then((r) => {
-      if (r && r.ok === false && r.reason === "unknown") { set(PHONE, null); set(KEY, null); notListed().then(lock); }
-    });
-    return;
-  }
-  if (access === "1") {
-    // entered with the old code: fine until the phone list exists, then the phone is asked for once
+  const back = get(BACK) === "community";                      // coming back from Google
+  const failed = back && /error_description=/.test(location.hash + location.search);
+  if (back) set(BACK, null);
+  const remembered = !back && /^(member|admin)$/.test(get(KEY) || "");
+  if (remembered) {
+    // open straight away; the quiet check only closes the site for whoever is signed out or was taken off the list
+    whoAmI("visit").then((me) => { if (!me) return; if (me.status === "approved") letIn(me); else { set(KEY, null); lock(me); } });
+  } else {
     document.documentElement.classList.add("locked");
-    check("", "probe-none").then((r) => {
-      if (r && !r.missing) { set(KEY, null); lock(); }
-      else document.documentElement.classList.remove("locked"); // old era, or offline: don't lock people out
+    whoAmI(back ? "login" : "visit").then((me) => {
+      if (me?.status === "approved") letIn(me);
+      else lock(me || { status: "offline" }, failed ? "הכניסה עם Google לא הושלמה. נסו שוב." : "");
     });
-    return;
   }
-  lock();
 
-  // admins: a 'ניהול' button in the site's header, next to the YouTube link
-  function adminButton() {
+  // admins: the number of waiting requests, on the 'ניהול' link; it then opens the "משתמשים" tab there
+  function requestsBadge(pending) {
     const add = () => {
-      const bar = document.querySelector(".site-header .header-inner");
-      if (!bar || bar.querySelector(".admin-link")) return;
-      const a = document.createElement("a");
-      a.className = "yt-link admin-link"; a.href = "/admin.html"; a.textContent = "ניהול";
-      // one group with the YouTube link, so the header keeps its layout
-      const yt = bar.querySelector(".yt-link"), group = document.createElement("div");
-      group.className = "header-actions";
-      if (yt) { yt.before(group); group.append(a, yt); } else { group.append(a); bar.append(group); }
-      const sw = bar.querySelector(".theme-switch"); // theme.js adds it first (it loads earlier)
-      if (sw) group.append(sw);
-      const ws = bar.querySelector(".ws-link"); // 'הלל וסאונד': last, so YouTube + the theme switch keep their places
-      if (ws) group.append(ws);
+      const ws = document.querySelector(".site-header .ws-link");
+      if (!ws) return;
+      ws.querySelector(".adm-count")?.remove();
+      ws.href = "WorshipAndSound/" + (pending ? "#admin" : "");
+      if (pending) ws.insertAdjacentHTML("beforeend", ` <span class="adm-count" aria-label="${pending} בקשות כניסה ממתינות">${pending}</span>`);
     };
     document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", add) : add();
   }
 
-  function lock(message) {
+  function lock(me, message = "") {
     document.documentElement.classList.add("locked");
     const show = () => {
-      if (document.getElementById("gate")) return;
+      document.getElementById("gate")?.remove();
       const box = document.createElement("div");
-      box.id = "gate";
-      box.innerHTML = `<form class="gate-box">
+      box.id = "gate"; box.setAttribute("role", "main");
+      const who = me.email ? `<p class="gate-who">מחובר/ת עם <b dir="ltr">${esc(me.email)}</b> · <button class="gate-link" type="button" data-gate-switch>חשבון אחר</button></p>` : "";
+      const body = {
+        none: `<p class="gate-hint">כדי להיכנס לאתר צריך אישור. מלאו שם וטלפון ושלחו בקשה.</p>
+          <label for="gate-name">שם מלא</label><input id="gate-name" name="name" required autocomplete="name" maxlength="80" value="${esc(me.full)}">
+          <label for="gate-phone">מספר טלפון</label><input id="gate-phone" name="phone" type="tel" required inputmode="tel" autocomplete="tel" dir="ltr" placeholder="050-0000000" value="${esc(get(OLD_PHONE) || "")}">
+          <button type="submit" class="btn">שליחת בקשה</button>`,
+        pending: `<p class="gate-ok" role="status">✓ הבקשה נשלחה</p><p class="gate-hint">אחרי שהיא תאושר, האתר ייפתח כאן מעצמו.</p><button type="button" class="btn" data-gate-check>בדיקה אם אושרה</button>`,
+        declined: `<p class="gate-hint" data-gate-admins>הבקשה לא אושרה.</p>`,
+        offline: `<p class="gate-hint">אין חיבור כרגע.</p><button type="button" class="btn" data-gate-reload>ניסיון נוסף</button>`,
+      }[me.status] || `<p class="gate-hint">נכנסים עם חשבון ה-Gmail שלכם. בפעם הראשונה ממלאים שם וטלפון, והבקשה עוברת לאישור.</p>
+          <button type="button" class="btn" data-gate-google>כניסה עם Google</button>`;
+      box.innerHTML = `<form class="gate-box" novalidate>
         <img src="/logo.png" alt="" class="gate-logo">
         <h1>קהילת אור השרון</h1>
-        <label for="gate-phone">מספר טלפון</label>
-        <input id="gate-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="050-0000000">
-        <button type="submit" class="btn">כניסה</button>
-        <p class="gate-err" role="alert"${message ? "" : " hidden"}>${message || ""}</p>
-        <a class="gate-admin" href="/admin.html?login">כניסת מנהל (Gmail)</a>
+        ${body}
+        <p class="gate-err" role="alert"${message ? "" : " hidden"}>${esc(message)}</p>${who}
       </form>`;
       document.body.prepend(box);
-      const input = box.querySelector("input"), err = box.querySelector(".gate-err"), btn = box.querySelector("button");
-      const fail = (t) => { err.textContent = t; err.hidden = false; input.select(); };
+      const err = box.querySelector(".gate-err"), fail = (t, el) => { err.textContent = t; err.hidden = false; el?.focus(); };
+      const adm = box.querySelector("[data-gate-admins]");
+      if (adm) adminNames().then((n) => { adm.textContent = `הבקשה לא אושרה. אם זו טעות, פנו לאדמין: ${andList(n)}.`; });
+      const google = async () => {
+        const c = await ready;
+        if (!c) return fail("אין חיבור כרגע. נסו שוב בעוד רגע.");
+        set(BACK, "community");
+        const { error } = await c.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/", queryParams: { prompt: "select_account" } } });
+        if (error) { set(BACK, null); fail("הכניסה עם Google לא הושלמה. נסו שוב."); }
+      };
+      box.addEventListener("click", async (e) => {
+        if (e.target.closest("[data-gate-google]")) google();
+        else if (e.target.closest("[data-gate-reload]")) location.reload();
+        else if (e.target.closest("[data-gate-switch]")) { const c = await ready; await c?.auth.signOut({ scope: "local" }); google(); }
+        else if (e.target.closest("[data-gate-check]")) recheck(true);
+      });
+      const recheck = async (asked) => {
+        const now = await whoAmI("login");
+        if (!box.isConnected) return;
+        if (now?.status === "approved") letIn(now);
+        else if (now && now.status !== "pending") lock(now);
+        else if (asked) fail(now ? "עוד לא אושרה. אפשר לנסות שוב מאוחר יותר." : "אין חיבור כרגע. נסו שוב בעוד רגע.");
+      };
+      if (me.status === "pending") {
+        const again = () => { if (!box.isConnected) document.removeEventListener("visibilitychange", again); else if (!document.hidden) recheck(false); };
+        document.addEventListener("visibilitychange", again);
+        const t = setInterval(() => { if (!box.isConnected) clearInterval(t); else if (!document.hidden) recheck(false); }, 60000);
+      }
       box.querySelector("form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const v = input.value.trim();
-        if (!v) return fail("צריך להקליד מספר טלפון");
-        btn.disabled = true; btn.textContent = "בודק…";
-        const r = await check(v, "login");
-        btn.disabled = false; btn.textContent = "כניסה";
-        let ok = false;
-        if (r?.missing) ok = (await sha256(v)) === OLD_HASH; // before site_access.sql: the old code
-        else if (r?.ok) { ok = true; set(PHONE, v); }
-        if (ok) {
-          set(KEY, r?.missing ? "1" : "phone");
-          document.documentElement.classList.remove("locked");
-          box.remove();
-        } else if (!r) fail("אין חיבור כרגע. נסו שוב בעוד רגע.");
-        else if (r.reason === "blocked") fail("יותר מדי ניסיונות. נסו שוב בעוד שעה.");
-        else if (r.reason === "invalid") fail("המספר לא נראה תקין");
-        else fail(await notListed());
+        if (me.status !== "none") return;
+        const n = box.querySelector("#gate-name"), p = box.querySelector("#gate-phone"), btn = box.querySelector("[type=submit]");
+        if (n.value.trim().length < 2) return fail("צריך למלא שם מלא", n);
+        const digits = p.value.replace(/\D/g, "").replace(/^972/, "0");
+        if (digits.length < 9 || digits.length > 12) return fail("מספר הטלפון לא נראה תקין", p);
+        btn.disabled = true; btn.textContent = "שולח…";
+        const { data, error } = await window.ohRpc("site_request", { p_name: n.value.trim(), p_phone: p.value });
+        btn.disabled = false; btn.textContent = "שליחת בקשה";
+        if (error) fail("הבקשה לא נשלחה. נסו שוב בעוד רגע.");
+        else if (data.error) fail(data.error === "name" ? "צריך למלא שם מלא" : "מספר הטלפון לא נראה תקין", data.error === "name" ? n : p);
+        else if (data.status === "approved") recheck(false);
+        else lock({ ...me, status: data.status });
       });
-      input.focus();
+      box.querySelector("#gate-name")?.focus();
     };
-    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", show) : show();
+    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", show, { once: true }) : show();
   }
 })();

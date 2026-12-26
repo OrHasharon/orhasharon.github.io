@@ -1,21 +1,16 @@
-// The "ניהול" tab: who changed what and when, by subject. The lines are written by the database itself (audit_log.sql).
-// Open to everyone on the allowed list for now (Uriya, 2026-12-25). The tab shows up once the audit_log table exists.
+// The "לוגים" tab: who changed what and when, by subject. The lines are written by the database itself (audit_log.sql).
+// Open to admins and to whoever has the "לוגים" role (site_members.sql).
 const LOG_VIEWS = [
   ["", "הכול"], ["signup", "שיבוצי הלל וסאונד"], ["setlist", "שירים לסשן"], ["songs", "מאגר השירים"], ["team", "הצוות וכלי נגינה"],
-  ["users", "משתמשים"], ["sermon", "דרשות"], ["parasha", "פרשת השבוע"], ["supper", "סעודת האדון"], ["prayers", "בקשות תפילה"]];
+  ["users", "משתמשים"], ["meetings", "אסיפות שבת"], ["duty", "תורניות"], ["sermon", "דרשות"], ["parasha", "פרשת השבוע"], ["supper", "סעודת האדון"], ["prayers", "בקשות תפילה"]];
 const LOG_VERB = {
   "signup.add": "שיבוץ", "signup.remove": "הסרה מהשיבוץ", "signup.confirm": "אישור הגעה", "signup.decline": "סירוב",
   "setlist.add": "שיר נוסף לסשן", "setlist.remove": "שיר הוסר מהסשן", "setlist.order": "שינוי סדר", "setlist.change": "הערה",
   "songs.add": "הוספה למאגר", "songs.remove": "מחיקה מהמאגר", "songs.change": "עריכת שיר",
-  "sermon.upload": "העלאת דרשה", "sermon.remove": "הסרת דרשה", "parasha.upload": "העלאת מצגת" };
+  "sermon.upload": "העלאת דרשה", "sermon.remove": "הסרת דרשה", "sermon.plan": "שיבוץ לדרשה", "sermon.clear": "הסרה מהדרשה", "parasha.upload": "העלאת מצגת" };
 const LOG_ACTION = { add: "הוספה", remove: "הסרה", change: "עדכון", upload: "העלאה", confirm: "אישור", decline: "סירוב", order: "שינוי סדר" };
 const LOG_PAGE = 100;
 const logState = { cat: "", q: "", rows: [], more: false, busy: false, error: false, run: 0 };
-
-async function logReady() {
-  const { error } = await sb.from("audit_log").select("id").limit(1);
-  document.querySelector('[data-tab="manage"]').hidden = !!error;
-}
 
 async function loadLog(append = false) {
   const run = ++logState.run;
@@ -57,9 +52,9 @@ function logLine(r) {
   const meeting = r.meeting_date ? `<span class="lg-meet">אסיפה ${r.meeting_date.split("-").reverse().slice(0, 2).join("/")}</span>` : "";
   const long = (r.detail || "").length > 90;
   const detail = !r.detail ? "" : long ? `<details class="lg-detail"><summary>פירוט</summary><p dir="auto">${esc(r.detail)}</p></details>` : `<p class="lg-detail" dir="auto">${esc(r.detail)}</p>`;
-  const tone = { add: "good", upload: "good", confirm: "good", remove: "bad", decline: "bad" }[r.action] || "same";
+  const tone = { add: "good", upload: "good", confirm: "good", remove: "bad", decline: "bad", plan: "good", clear: "bad" }[r.action] || "same";
   return `<li class="lg-row"><time datetime="${esc(r.at)}">${logTime(r.at)}</time>
-    <div class="lg-main"><p class="lg-body"><span class="lg-verb lg-${tone}">${esc(LOG_VERB[r.cat + "." + r.action] || LOG_ACTION[r.action] || r.action)}</span> <bdi>${esc(listTitle(r.body))}</bdi> ${meeting}</p>${detail}</div>
+    <div class="lg-main"><p class="lg-body"><span class="lg-verb lg-${tone}">${esc(LOG_VERB[r.cat + "." + r.action] || LOG_ACTION[r.action] || r.action)}</span> <bdi>${esc(typeof listTitle === "function" ? listTitle(r.body) : r.body)}</bdi> ${meeting}</p>${detail}</div>
     <span class="lg-who">${r.actor ? `<bdi>${esc(r.actor)}</bdi>` : "לא ידוע"}</span></li>`;
 }
 

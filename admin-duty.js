@@ -1,7 +1,7 @@
-// Admin → "תורנות": which phones belong to each duty team (duty.sql → duty_teams), a preview of the weekly WhatsApp
+// The management site (WorshipAndSound) → "תורניות" and "אסיפות שבת" (until 2026-12-26 on admin.html). "תורניות": which phones belong to each duty team (duty.sql → duty_teams), a preview of the weekly WhatsApp
 // reminder, and the latest swaps. The reminder itself goes out automatically every Sunday at 10:00 from a job on Liah's
 // computer (my-aios: automations/jobs/duty_reminder.py) — it reads the same teams and builds the same text as here.
-// Uses sb / esc / $ / toast / user from admin.html, siteAcc / normPhone / fmtPhone / loadSiteAccess from site-access.js,
+// Uses sb / esc / $ / toast / user from ws.js, siteAcc / normPhone / fmtPhone / loadContacts from contacts.js,
 // loadMeetings / upcomingMeetings / meetingKind / dutyTeams / SATURDAY_TIMES from schedule.js.
 
 const dutyAdm = { loaded: false, missing: false, teams: {}, swaps: [], meetings: [], open: null };
@@ -9,7 +9,7 @@ const dutyAdm = { loaded: false, missing: false, teams: {}, swaps: [], meetings:
 // dutyReminderText(firstName, meeting) lives in schedule.js (shared with duty-send.html)
 
 async function dutyLoad() {
-  if (!siteAcc.loaded) await loadSiteAccess();
+  if (!siteAcc.loaded) await loadContacts();
   const [ms, t, s] = await Promise.all([
     loadMeetings().catch(() => []),
     sb.from("duty_teams").select("*"),
@@ -153,6 +153,7 @@ function renderRosterAdmin() {
       <div id="adm-roster-box"><p class="adm-hint">טוען…</p></div>`;
     rosterEd = dutyRosterEditor($("adm-roster-box"), {
       save: async (r) => {
+        await rosterBaseline(r.meeting_date);
         const { error } = await sb.from("duty_roster").upsert({ ...r, updated_at: new Date().toISOString(), updated_by: (user && user.email) || "admin" });
         return error ? { error: /duty_roster/.test(error.message || "") && /exist|find/i.test(error.message || "") ? "missing" : "save" } : {};
       },
@@ -162,7 +163,7 @@ function renderRosterAdmin() {
         return (data || []).map((t) => ({ name: t.name, phones: (t.phones || []).length })).sort((a, b) => a.name.localeCompare(b.name, "he"));
       },
       teamsHint: `צוות חדש מקבל טלפונים למטה, ב"צוותים וטלפונים".`,
-      onSaved: () => { dutyAdm.loaded = false; },
+      onSaved: () => { dutyAdm.loaded = false; if (typeof meetingsChanged === "function") meetingsChanged(); },
       noAdd: true,   // new meetings: the "אסיפות שבת" tab   // the duty tab reloads with the new roster
     });
   }
@@ -176,10 +177,18 @@ const MEET_PLACES = ["כפר הבפטיסטים, צ׳אפל", "כפר הבפטי
 const MEET_KINDS = ["אסיפה", "קבלת שבת"];
 const meetAdm = { list: [], places: [...MEET_PLACES], kinds: [...MEET_KINDS], busy: false };
 
+// a date that was never edited here lives only in the Google sheet: its line is written down first as it is, so the change
+// log can tell what really changed (site_members.sql → log_duty)
+async function rosterBaseline(iso) {
+  const m = [...meetAdm.list, ...dutyAdm.meetings].find((x) => x.iso === iso);
+  if (m) await sb.from("duty_roster").upsert({ meeting_date: iso, day: m.day, place: m.place || "", kind: m.kind || "", duty: m.duty || "", notes: m.notes || "", deleted: false, updated_by: "sheet" }, { onConflict: "meeting_date", ignoreDuplicates: true });
+}
 async function meetSave(row) {
+  await rosterBaseline(row.meeting_date);
   const { error } = await sb.from("duty_roster").upsert({ ...row, updated_at: new Date().toISOString(), updated_by: (user && user.email) || "admin" });
   if (error) { toast("השמירה נכשלה"); return false; }
   dutyAdm.loaded = false;   // the duty tab reloads with the new dates
+  if (typeof meetingsChanged === "function") meetingsChanged();   // the sign-up and next-meeting tabs too (ws.js)
   return true;
 }
 const meetRow = (m, extra = {}) => ({ meeting_date: m.iso, day: m.day, place: m.place || "", kind: m.kind || "", duty: m.duty || "", notes: m.notes || "", deleted: false, ...extra });

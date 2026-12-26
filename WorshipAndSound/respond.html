@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>אישור שיבוץ · אור השרון</title>
   <meta name="robots" content="noindex">
-  <meta property="og:title" content="אישור שיבוץ · צוותי הלל וסאונד">
+  <meta property="og:title" content="אישור שיבוץ · קהילת אור השרון">
   <meta property="og:description" content="יְהִי שֵׁם יְהוָה מְבֹרָךְ; מֵעַתָּה וְעַד־עוֹלָם. מִמִּזְרַח־שֶׁמֶשׁ עַד־מְבוֹאוֹ; מְהֻלָּל שֵׁם יְהוָה">
   <meta property="og:image" content="https://orhasharon.github.io/logo.png">
   <script src="../theme.js?v=2"></script>
@@ -43,8 +43,11 @@
     const SB = "https://pualpwrkztjzhgpaqudm.supabase.co", KEY = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
     const INVITE_HOOK = ""; // same value as in ws.js
     const sb = window.supabase.createClient(SB, KEY, { db: { schema: "or_hasharon_worship" } });
-    const ROLES = { leader: "הובלת הלל", musician: "נגינה / שירה", sound: "סאונד", setup: "הקמת סאונד" };
+    const ROLES = { leader: "הובלת הלל", musician: "נגינה / שירה", sound: "סאונד", setup: "הקמת סאונד", sermon: "דרשה" };
     const q = new URLSearchParams(location.search), t = q.get("t"), a = q.get("a");
+    // k=sermon: the speaker of a meeting (site_members.sql); otherwise the worship / sound team
+    const SERMON = q.get("k") === "sermon", home = SERMON ? "" : `<p><a href="./">לאתר השיבוצים</a></p>`;
+    if (SERMON) document.querySelector("h1").textContent = "קהילת אור השרון";
     const box = document.getElementById("box");
     let inv = null;
     const waNumber = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.startsWith("0") ? "972" + d.slice(1) : d; };
@@ -56,13 +59,13 @@
     const notify = () => { if (INVITE_HOOK) fetch(INVITE_HOOK, { method: "POST", mode: "no-cors", body: JSON.stringify({ type: "answer", token: t }) }).catch(() => {}); };
 
     async function load() {
-      const { data, error } = await sb.rpc("invite_details", { t });
+      const { data, error } = await sb.rpc(SERMON ? "sermon_invite" : "invite_details", { t });
       inv = data && data[0];
       if (error || !inv) { box.innerHTML = `<h2>ההזמנה לא נמצאה</h2><p>ייתכן שהשיבוץ בוטל באתר.</p>`; return; }
       const when = inv.meeting_date.split("-").reverse().join("/");
       const what = ROLES[inv.role] + (inv.instrument ? ` (${esc(inv.instrument)})` : "");
       if (inv.response === "declined") {
-        box.innerHTML = `<h2>השיבוץ בוטל</h2><p class="what">${when} · ${what}</p><p>כבר ביטלת את השיבוץ הזה. כדי לחזור, צריך לשבץ מחדש באתר.</p><p><a href="./">לאתר השיבוצים</a></p>`;
+        box.innerHTML = `<h2>השיבוץ בוטל</h2><p class="what">${when} · ${what}</p><p>כבר ביטלת את השיבוץ הזה. כדי לחזור, צריך לשבץ מחדש באתר.</p>${home}`;
         return;
       }
       if (inv.response === "accepted") {
@@ -89,7 +92,7 @@
 
     async function answer(accept, why = null) {
       box.querySelectorAll("button").forEach((b) => (b.disabled = true));
-      const { data, error } = await sb.rpc("respond_invite", { t, accept, why });
+      const { data, error } = await sb.rpc(SERMON ? "sermon_respond" : "respond_invite", { t, accept, why });
       if (error) { box.insertAdjacentHTML("beforeend", `<p class="status">משהו השתבש, נסו שוב</p>`); box.querySelectorAll("button").forEach((b) => (b.disabled = false)); return; }
       notify();
       // let the inviter know, from the answering person's own WhatsApp (one click)
@@ -97,8 +100,8 @@
       const msg = data === "accepted" ? `היי, אישרתי את השיבוץ ב-${when} ✔` : `היי, לא אוכל להגיע לשיבוץ ב-${when}.${why ? " הסיבה: " + why : ""}`;
       const tell = inv.inviter_phone ? `<p><a class="btn wa" href="https://wa.me/${waNumber(inv.inviter_phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${WA_ICON} לעדכן את ${esc(inv.inviter_name || "המזמין/ה")} בוואטסאפ</a></p>` : "";
       box.innerHTML = data === "accepted"
-        ? `<h2>תודה! השיבוץ אושר ${CHECK_ICON}</h2><p>הוא מופיע באתר השיבוצים.</p>${tell}<p><a href="./">לאתר השיבוצים</a></p>`
-        : data === "declined" ? `<h2>השיבוץ בוטל</h2><p>הוא הוסר מאתר השיבוצים.</p>${tell}`
+        ? `<h2>תודה! השיבוץ אושר ${CHECK_ICON}</h2>${SERMON ? "" : "<p>הוא מופיע באתר השיבוצים.</p>"}${tell}${home}`
+        : data === "declined" ? `<h2>השיבוץ בוטל</h2><p>${SERMON ? "השיבוץ לדרשה הוסר." : "הוא הוסר מאתר השיבוצים."}</p>${tell}`
         : data === "answered" ? `<h2>כבר ענית על ההזמנה</h2>`
         : `<h2>ההזמנה כבר לא פעילה</h2><p>ייתכן שהשיבוץ הוסר באתר.</p>`;
     }

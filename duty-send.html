@@ -50,7 +50,7 @@
   <script>
     // Michal's page (private link #k=…, checked by duty.sql). Two tabs:
     //  * תזכורות השבוע — this week's duty people, one wa.me button each (sent from her own phone);
-    //  * שיבוצים — the roster editor (duty-roster.js; the admins have the same one in admin.html).
+    //  * שיבוצים — the roster editor (duty-roster.js; the admins have the same one on the management site).
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const $ = (id) => document.getElementById(id);
     const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };

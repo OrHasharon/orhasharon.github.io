@@ -22,6 +22,7 @@ function setlistButton(iso) {
 // ---------- who leads a session: that meeting's worship leader (the DB enforces the same, setlist_leader.sql) ----------
 function canEditSetlist(iso) {
   if (typeof user === "undefined" || !user) return true; // open mode without sign-in
+  if (!isTeam) return false; // here with another role: looks only
   const leaders = state.signups.filter((s) => s.meeting_date === iso && s.role === "leader");
   if (!leaders.length) return true; // no worship leader yet: the whole team can (setlist_no_leader.sql)
   return myMemberId != null && leaders.some((s) => s.member_id === myMemberId);

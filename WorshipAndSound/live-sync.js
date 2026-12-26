@@ -282,7 +282,7 @@ function teamText(date, url, firstName = "") {
     `בזמן ההלל הלינק מראה את השיר הנוכחי בסולם הנכון, וזז יחד עם ${leaderName ? "*" + leaderName + "*" : "מוביל/ת ההלל"}. בלי התחברות:\n` +
     `${url}\n\n` +
     `אפשר לפתוח כבר עכשיו — הדף יתעדכן לבד כשהסט יתחיל. כדאי לשמור אותו במסך הבית.\n\n` +
-    `_הודעה ממערכת OrHasharon/WorshipAndSound_`;
+    `_הודעה ממערכת ניהול · קהילת אור השרון_`;
 }
 
 async function showTeamLinkDialog(date) {

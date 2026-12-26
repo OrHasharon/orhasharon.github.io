@@ -27,7 +27,7 @@ function renderHero() {
 
 function nextMeetingCard(mt) {
   if (!mt) return "";
-  const iso = mt.iso;
+  const iso = mt.iso, plan = state.plans?.get(iso); // the speaker is shown here only, never on the community site
   const who = (s) => {
     const m = byId(s.member_id);
     const pending = s.status === "pending";
@@ -82,7 +82,7 @@ function nextMeetingCard(mt) {
       <p class="nc-muted nc-wide nc-hint">${mine ? "את/ה מוביל/ה את האסיפה הזו. " : "מוביל/ת ההלל עוד לא בחר/ה שירים. "}כשיהיו שירים יופיעו כאן שידור בלייב, מצגת ו-PDF.</p>
     </div>` : `
     <div class="nc-actions">
-      <button class="btn nc-live" data-nc="live" data-date="${iso}">▶ שידור בלייב</button>
+      ${isTeam ? `<button class="btn nc-live" data-nc="live" data-date="${iso}">▶ שידור בלייב</button>` : ""}
       <button class="btn ghost" data-nc="session" data-date="${iso}">🎵 סשן הלל (${songs.length})</button>
       <details class="nc-menu nc-wide">
         <summary class="btn ghost">🖥️ להקרנה ולהדפסה <span class="nc-chev" aria-hidden="true">▾</span></summary>
@@ -106,8 +106,12 @@ function nextMeetingCard(mt) {
     <header class="nc-head">
       <span class="tag">האסיפה הקרובה</span>
       <h2>${esc(meetingKind(mt))} · יום ${esc(mt.day || "")} ${mt.dateText.slice(0, 5)}</h2>
-      ${mt.place ? `<span class="nc-place">📍 ${esc(mt.place)}</span>` : ""}
     </header>
+    <dl class="nc-facts">
+      <div><dt>דובר/ת</dt><dd>${plan?.speaker ? `<span class="nc-name${plan.status === "pending" ? " pending" : ""}"${plan.status === "pending" ? ' title="ממתין/ה לאישור"' : ""}>${plan.status === "pending" ? "⏳ " : ""}${esc(plan.speaker)}</span>` : `<span class="nc-missing">עוד לא שובץ/ה</span>`}${plan?.series ? `<small>סדרה: ${esc(plan.series)}</small>` : ""}</dd></div>
+      <div><dt>תורנים</dt><dd>${mt.duty ? esc(mt.duty) : `<span class="nc-missing">טרם שובצו</span>`}</dd></div>
+      <div><dt>מיקום</dt><dd>${mt.place ? `📍 ${esc(mt.place)}` : `<span class="nc-missing">עוד לא נקבע</span>`}</dd></div>
+    </dl>
     <div class="nc-cols">
       <div class="nc-col nc-c1">${col1}</div>
       <div class="nc-more-wrap">${more}</div>

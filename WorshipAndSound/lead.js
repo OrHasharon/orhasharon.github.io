@@ -21,7 +21,7 @@ function leadText(date, firstName = "") {
     `זה הלינק שלך להובלה: שם מזינים את השירים, שולחים לצוות את הלינק לסט החי, ובזמן ההלל לוחצים "התחלת הסט":\n` +
     `${leadLink(date)}\n\n` +
     (n ? `בסט כבר ${n} שירים 🎵` : `הסט עדיין ריק. אם אפשר, כדאי להזין את השירים כבר היום, כדי שהצוות יוכל להתכונן 🙏`) + `\n\n` +
-    `_הודעה ממערכת OrHasharon/WorshipAndSound_`;
+    `_הודעה ממערכת ניהול · קהילת אור השרון_`;
 }
 
 // called by loadSetlist(): open the leader screen once, after sign-in and data

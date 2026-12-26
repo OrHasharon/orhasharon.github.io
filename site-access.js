@@ -1,30 +1,26 @@
-// admin.html (admins): who may enter the community site by phone number, and the entry log (site_access.sql).
-// Shows each listed number's last entry and devices, and every attempt with a number that is NOT on the list.
-const siteAcc = { loaded: false, loading: false, missing: false, phones: [], logs: [], err: "", views: [], viewsMissing: false, vq: "" };
-
-const normPhone = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.startsWith("972") ? "0" + d.slice(3) : d; };
-const fmtPhone = (p) => (/^05\d{8}$/.test(p) ? p.slice(0, 3) + "-" + p.slice(3) : p);
+// The "שימושים" tab of the management site (admins only): the entry log of the community site — charts, who watched what, and who came from several devices (site_access.sql,
+// site_views.sql, site_members.sql). The people themselves are in users-admin.js.
 const fmtWhen = (t) => {
   const d = new Date(t);
   return d.toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " " + d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
 };
 
 async function loadSiteAccess() {
-  siteAcc.loading = true;
-  const [ph, lg] = await Promise.all([
+  const [ph, lg, vw] = await Promise.all([
     sb.from("site_phones").select("*").order("name"),
-    sb.from("site_logins").select("*").order("at", { ascending: false }).limit(3000),
-  ]);
-  const e = ph.error || lg.error;
-  siteAcc.missing = !!e && /PGRST205|42P01|does not exist|schema cache/i.test(`${e.code} ${e.message}`);
-  siteAcc.err = e && !siteAcc.missing ? e.message : "";
+    sb.from("site_logins").select("*").eq("ok", true).order("at", { ascending: false }).limit(3000),
+    sb.from("site_views").select("*").order("at", { ascending: false }).limit(5000), // who opened which video (site_views.sql)
+    loadPeople()]);
+  siteAcc.err = (ph.error || lg.error)?.message || "";
   siteAcc.phones = ph.data || [];
-  // who opened which video (site_views.sql); until it runs, the views box says so
-  const vw = await sb.from("site_views").select("*").order("at", { ascending: false }).limit(5000);
   siteAcc.viewsMissing = !!vw.error;
-  siteAcc.views = vw.data || [];
-  siteAcc.logs = lg.data || [];
-  siteAcc.loaded = true; siteAcc.loading = false;
+  // a person = their e-mail. Entries and views from the days of the phone entry are joined to the e-mail with that phone;
+  // whoever has no e-mail here yet stays under the phone number (r.phone holds the key in both cases)
+  const mailOf = new Map(ppl.list.filter((p) => p.phone).map((p) => [p.phone, p.email]));
+  const keyed = (rows) => (rows || []).map((r) => ({ ...r, phone: r.email || mailOf.get(r.phone) || r.phone }));
+  siteAcc.views = keyed(vw.data);
+  siteAcc.logs = keyed(lg.data);
+  siteAcc.ok = groupLogs(siteAcc.logs);
 }
 
 // one device = its short id (#abc123, kept in the browser by gate.js); the same device on another network (home
@@ -48,73 +44,26 @@ function groupLogs(rows) {
 const devList = (g) => g ? `<ul class="sa-devs">${[...g.devices.values()].map((d) =>
   `<li><bdi dir="ltr" class="sa-dev">${esc(d.device || "מכשיר לא ידוע")}</bdi><br>${fmtWhen(d.last)}${d.count > 1 ? ` · ${d.count} פעמים` : ""} · <bdi dir="ltr">IP ${esc([...d.ips].join(", ") || "?")}</bdi></li>`).join("")}</ul>` : "";
 
-async function renderSiteAccess() {
-  const el = document.getElementById("site-access");
-  if (!el) return;
-  if (!siteAcc.loaded) {
-    el.innerHTML = `<p class="hint">טוען…</p>`;
-    if (!siteAcc.loading) { await loadSiteAccess(); renderSiteAccess(); }
-    return;
-  }
-  if (siteAcc.missing) {
-    el.innerHTML = `<h2>כניסה לאתר הקהילה בטלפון</h2><p class="db-warning">כדי להפעיל, צריך להריץ ב-Supabase את הקובץ <b dir="ltr">site_access.sql</b>. עד אז האתר נשאר עם הקוד הישן.</p>`;
-    return;
-  }
-  const ok = groupLogs(siteAcc.logs.filter((r) => r.ok));
-  const listed = new Set(siteAcc.phones.map((p) => p.phone));
-  const isAdminPhone0 = (ph) => typeof siteAdminPhones !== "undefined" && siteAdminPhones.has(ph);
-  // attempts with a number that is on the list by now (or is an admin's) aren't "unknown" any more: left out
-  const bad = [...groupLogs(siteAcc.logs.filter((r) => !r.ok && !listed.has(r.phone) && !isAdminPhone0(r.phone))).values()];
-  const nameOf = (ph) => siteAcc.phones.find((p) => p.phone === ph)?.name || "";
-  // admins aren't checked (admin.html fills siteAdminPhones from the managers list)
-  const isAdminPhone = (ph) => typeof siteAdminPhones !== "undefined" && siteAdminPhones.has(ph);
-  // an admin may mark a number's devices as fine (devices_ok, site_devices_ok.sql): it stays quiet until a new device shows up
-  siteAcc.ok = ok;
-  const okDevs = (ph) => new Set(siteAcc.phones.find((p) => p.phone === ph)?.devices_ok || []);
-  const flagged = (g) => g.devices.size > 1 && [...g.devices.keys()].some((k) => !okDevs(g.phone).has(k));
-  const multi = [...ok.values()].filter((g) => flagged(g) && listed.has(g.phone) && !isAdminPhone(g.phone));
-  const weekAgo = Date.now() - 7 * 864e5;
-  const badWeek = bad.filter((g) => new Date(g.last) > weekAgo).length;
-  // the report: numbers that entered from more than one device, at the very top of the page (#sa-report)
+// an admin may mark a person's devices as fine (devices_ok): it stays quiet until a new device shows up
+const okDevs = (key) => { const p = personOf(key); return new Set([...(p?.member?.devices_ok || []), ...(siteAcc.phones.find((x) => x.phone === p?.phone)?.devices_ok || [])]); };
+const isFlagged = (g) => !!g && g.devices.size > 1 && [...g.devices.keys()].some((k) => !okDevs(g.phone).has(k));
+
+async function refreshPeople() { await loadSiteAccess(); renderSiteAccess(); }
+// the whole page: the report and charts on top, then the views; the people are drawn by users-admin.js in their own tab
+function renderSiteAccess() {
+  const nameOf = (key) => personOf(key)?.name || siteAcc.phones.find((p) => p.phone === key)?.name || "";
+  const isAdminKey = (key) => !!personOf(key)?.admin; // admins are left out of the report, the charts and the views
+  const multi = [...siteAcc.ok.values()].filter((g) => personOf(g.phone) && !isAdminKey(g.phone) && isFlagged(g));
+  // people who entered from more than one device, at the very top of the page
   const reportHtml = multi.length
-    ? `<div class="sa-alert" role="alert"><b>⚠ ${multi.length === 1 ? "מספר אחד נכנס" : `${multi.length} מספרים נכנסו`} לאתר מיותר ממכשיר אחד</b>
-      <ul>${multi.map((g) => `<li>${esc(nameOf(g.phone) || "בלי שם")} · <bdi dir="ltr">${esc(fmtPhone(g.phone))}</bdi> · <b>${g.devices.size} מכשירים</b>${devList(g)}
+    ? `<div class="sa-alert" role="alert"><b>⚠ ${multi.length === 1 ? "אדם אחד נכנס" : `${multi.length} אנשים נכנסו`} לאתר מיותר ממכשיר אחד</b>
+      <ul>${multi.map((g) => `<li>${esc(nameOf(g.phone) || "בלי שם")} · <bdi dir="ltr">${esc(g.phone)}</bdi> · <b>${g.devices.size} מכשירים</b>${devList(g)}
         <button class="btn sa-approve" type="button" data-sa-approve="${esc(g.phone)}">✓ זה בסדר, לאשר</button></li>`).join("")}</ul></div>`
-    : `<div class="sa-ok">✓ אין מספר שנכנס לאתר מיותר ממכשיר אחד${typeof siteAdminPhones !== "undefined" && siteAdminPhones.size ? " (בלי המנהלים)" : ""}.</div>`;
-  renderViews(nameOf, isAdminPhone);
-  const report = document.getElementById("sa-report");
-  if (report) report.innerHTML = reportHtml + chartsHtml(siteAcc.logs.filter((r) => r.ok && !isAdminPhone(r.phone)), nameOf,
-    siteAcc.views.filter((r) => !isAdminPhone(r.phone)));
-  // everyone on the "מנהלים" list (admins + editors: siteStaffPhones from admin.html) isn't shown here: they enter with Gmail. Their phone row stays, so they can still enter
-  // by phone, and team phones can still be picked from it (siteAcc.phones is used by the duty tab).
-  const isStaff = (ph) => isAdminPhone(ph) || (typeof siteStaffPhones !== "undefined" && siteStaffPhones.has(ph));
-  const shown = siteAcc.phones.filter((p) => !isStaff(p.phone));
-  const q = (...parts) => esc(parts.join(" ").toLowerCase() + " " + parts.map((x) => String(x || "").replace(/\D/g, "")).join(" "));
-  el.innerHTML = `<h2>כניסה לאתר הקהילה בטלפון</h2>
-    <p class="hint">רק מספרים שברשימה נכנסים לאתר. מכשיר שנכנס נזכר, ונבדק שוב בכל ביקור: מספר שיוסר ננעל בביקור הבא.
-    דפדפן לא חושף את דגם המחשב (למשל Lenovo), אז נרשמים מערכת ההפעלה, הדפדפן, גודל המסך, דגם הטלפון כשאפשר (למשל Samsung Galaxy), מזהה קצר של המכשיר (#…) וכתובת ה-IP.</p>
-    ${siteAcc.err ? `<p class="db-warning">${esc(siteAcc.err)}</p>` : ""}
-    ${report ? "" : reportHtml}
-    ${shown.length < siteAcc.phones.length ? `<p class="hint">מי שברשימת המנהלים (מנהלים, תורניות, אסיפות שבת) לא מופיע כאן.</p>` : ""}
-    <input type="search" class="sa-search" id="sa-search" placeholder="🔍 חיפוש לפי שם או מספר" value="${esc(siteAcc.q || "")}">
-    <form class="add-user sa-add"><input name="name" required placeholder="שם"><input name="phone" type="tel" required dir="ltr" placeholder="050-0000000"><button class="btn" type="submit">הוספת מספר</button></form>
-    <div class="duty-table users-table"><table><thead><tr><th>שם</th><th>טלפון</th><th>כניסה אחרונה</th><th>מכשירים</th><th></th></tr></thead><tbody>
-    ${shown.length ? shown.map((p) => { const g = ok.get(p.phone); return `<tr data-q="${q(p.name, p.phone)}"${g && flagged(g) && !isAdminPhone(p.phone) ? ' class="sa-multi"' : ""}>
-      <td><input class="sa-name" data-sa-name="${esc(p.phone)}" value="${esc(p.name)}"></td>
-      <td dir="ltr" class="sa-nw">${esc(fmtPhone(p.phone))}</td>
-      <td>${g ? fmtWhen(g.last) : "עוד לא נכנס/ה"}</td>
-      <td>${g ? `<details><summary>${flagged(g) ? "⚠ " : g.devices.size > 1 ? "✓ " : ""}${g.devices.size} ${g.devices.size === 1 ? "מכשיר" : "מכשירים"}</summary>${devList(g)}</details>` : "—"}</td>
-      <td><button class="link-btn" data-sa-del="${esc(p.phone)}">הסרה</button></td></tr>`; }).join("") : `<tr><td colspan="5">אין עדיין מספרים. הוסיפו את הראשון למעלה.</td></tr>`}
-    </tbody></table></div>
-    <h3>ניסיונות כניסה עם מספרים שלא ברשימה</h3>
-    <p class="hint">${bad.length ? `${bad.length} מספרים שונים${badWeek ? `, ${badWeek} מהם בשבוע האחרון` : ""}.` : "אין. אף אחד לא ניסה להיכנס עם מספר שלא ברשימה."}</p>
-    ${bad.length ? `<div class="duty-table users-table"><table><thead><tr><th>מספר שהוקלד</th><th>ניסיון אחרון</th><th>ניסיונות</th><th>מכשיר ו-IP</th><th></th></tr></thead><tbody>
-      ${bad.map((g) => `<tr data-q="${q(g.phone)}"><td dir="ltr" class="sa-nw">${esc(fmtPhone(g.phone))}</td><td>${fmtWhen(g.last)}</td><td>${g.count}</td>
-        <td><details><summary>${g.devices.size} ${g.devices.size === 1 ? "מכשיר" : "מכשירים"}</summary>${devList(g)}</details></td>
-        <td class="sa-nw"><button class="link-btn" data-sa-allow="${esc(g.phone)}">הוספה לרשימה</button> · <button class="link-btn" data-sa-forget="${esc(g.phone)}">הסרה</button></td></tr>`).join("")}
-    </tbody></table></div>` : ""}
-    <p><button class="link-btn" data-sa-refresh>רענון</button></p>`;
-  siteFilter();
+    : `<div class="sa-ok">✓ אף אחד לא נכנס לאתר מיותר ממכשיר אחד (בלי המנהלים).</div>`;
+  document.getElementById("sa-report").innerHTML = (siteAcc.err ? `<p class="db-warning">${esc(siteAcc.err)}</p>` : "") + reportHtml
+    + chartsHtml(siteAcc.logs.filter((r) => !isAdminKey(r.phone)), nameOf, siteAcc.views.filter((r) => !isAdminKey(r.phone)));
+  renderViews(nameOf, isAdminKey);
+  renderPeople();
 }
 
 // ---------- charts (top of the admin page): entries per person, entries per day. Admins left out. ----------
@@ -150,18 +99,19 @@ function chartsHtml(rows, nameOf, views = []) {
   const dm = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
   const ticks = [maxD, maxD / 2, 0].filter((t, i, a) => Number.isInteger(t) && a.indexOf(t) === i);
   const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const bar = (u) => `<div class="ch-row" tabindex="0" data-tip="${esc(u.label)}: ${word(u.n, "כניסה", "כניסות")}">
+      <span class="ch-lbl">${esc(u.label)}</span>
+      <span class="ch-track"><span class="ch-bar" style="width:${Math.max(2, (u.n / maxP) * 92)}%"></span><span class="ch-val">${u.n}</span></span></div>`;
   return `<div class="ch-box">
     <h2>כניסות לאתר</h2>
     <p class="adm-hint">${word(total30, "כניסה", "כניסות")} של ${word(people30, "אדם", "אנשים")} ${days.length === 1 ? "היום" : "ב-" + spanText} · בלי המנהלים</p>
-    <h3>כניסות לפי אדם</h3>
-    <div class="ch-hbars">${top.map((u) => `<div class="ch-row" tabindex="0" data-tip="${esc(u.label)}: ${word(u.n, "כניסה", "כניסות")}">
-      <span class="ch-lbl">${esc(u.label)}</span>
-      <span class="ch-track"><span class="ch-bar" style="width:${Math.max(2, (u.n / maxP) * 92)}%"></span><span class="ch-val">${u.n}</span></span></div>`).join("")}</div>
-    ${people.length > TOP ? `<p class="adm-hint">ועוד ${people.length - TOP} אנשים (בטבלה למטה)</p>` : ""}
+    <h3>כניסות לפי אדם <small class="adm-hint">· מאז ${dm(first)}</small></h3>
+    <div class="ch-hbars">${top.map(bar).join("")}</div>
+    ${people.length > TOP ? `<details class="ch-table"><summary>ועוד ${word(people.length - TOP, "אדם", "אנשים")}</summary><div class="ch-hbars">${people.slice(TOP).map(bar).join("")}</div></details>` : ""}
     <h3>כניסות לפי יום${days.length > 1 ? ` · ${spanText}` : ""} <small class="adm-hint">· לחיצה על עמודה מראה מי נכנס ומה פתח</small></h3>
     <div class="ch-cols-wrap">
       <div class="ch-grid">${ticks.map((t) => `<div class="ch-gl" style="bottom:${(t / maxD) * 100}%"><span>${t}</span></div>`).join("")}</div>
-      <div class="ch-cols">${days.map((x) => `<div class="ch-slot${siteAcc.dayOpen === x.key ? " on" : ""}" tabindex="0" role="button" data-day="${x.key}" data-tip="${dm(x.d)}: ${word(x.n, "כניסה", "כניסות")}${x.who.size ? ` · ${word(x.who.size, "אדם", "אנשים")}` : ""}">${x.n ? `<span class="ch-col" style="height:${(x.n / maxD) * 100}%"></span>` : ""}</div>`).join("")}</div>
+      <div class="ch-cols">${days.map((x) => `<div class="ch-slot${siteAcc.dayOpen === x.key ? " on" : ""}" tabindex="0" role="button" aria-label="${dm(x.d)}: ${word(x.n, "כניסה", "כניסות")}" data-day="${x.key}" data-tip="${dm(x.d)}: ${word(x.n, "כניסה", "כניסות")}${x.who.size ? ` · ${word(x.who.size, "אדם", "אנשים")}` : ""}">${x.n ? `<span class="ch-col" style="height:${(x.n / maxD) * 100}%"></span>` : ""}</div>`).join("")}</div>
     </div>
     <div class="ch-x">${days.map((x, i) => `<span>${days.length <= 10 || (days.length - 1 - i) % 5 === 0 ? dm(x.d) : ""}</span>`).join("")}</div>
     <div id="ch-day">${dayPanelHtml(siteAcc.dayOpen)}</div>
@@ -255,70 +205,10 @@ document.addEventListener("keydown", (e) => { const s = e.target.closest?.("#sa-
   document.addEventListener("scroll", hide, { passive: true });
 })();
 
-// search: hides the rows that don't match (name, or digits of the number), in both tables; no re-render, so typing keeps focus
-function siteFilter() {
-  const v = (siteAcc.q || "").trim().toLowerCase(), d = v.replace(/\D/g, "");
-  document.querySelectorAll("#site-access tr[data-q]").forEach((tr) => {
-    const t = tr.dataset.q;
-    tr.hidden = !!v && !(t.includes(v) || (d.length >= 2 && t.includes(d)));
-  });
-}
-document.addEventListener("input", (e) => { if (e.target.id === "sa-search") { siteAcc.q = e.target.value; siteFilter(); } });
-
-async function siteAddPhone(name, raw) {
-  const phone = normPhone(raw);
-  if (phone.length < 9 || phone.length > 12) { toast("מספר טלפון לא תקין"); return false; }
-  const { error } = await sb.from("site_phones").insert({ phone, name: name.trim(), added_by: user?.email || null });
-  toast(error ? (error.code === "23505" ? "המספר כבר ברשימה" : "ההוספה נכשלה") : `${name.trim() || fmtPhone(phone)} נוסף/ה`);
-  await loadSiteAccess(); renderSiteAccess();
-  return !error;
-}
-
-document.addEventListener("submit", async (e) => {
-  if (!e.target.matches(".sa-add")) return;
-  e.preventDefault();
-  e.stopImmediatePropagation(); // not the users form (it's also .add-user, for the look)
-  const f = new FormData(e.target);
-  await siteAddPhone(f.get("name"), f.get("phone"));
-}, true);
-
 document.addEventListener("click", async (e) => {
-  const del = e.target.closest("[data-sa-del]"), allow = e.target.closest("[data-sa-allow]"), forget = e.target.closest("[data-sa-forget]");
-  if (del) {
-    const p = siteAcc.phones.find((x) => x.phone === del.dataset.saDel);
-    if (!confirm(`להסיר את ${p?.name || fmtPhone(del.dataset.saDel)}? המכשירים שלו/ה יינעלו בביקור הבא.`)) return;
-    const { error } = await sb.from("site_phones").delete().eq("phone", del.dataset.saDel);
-    toast(error ? "ההסרה נכשלה" : "הוסר/ה");
-    await loadSiteAccess(); renderSiteAccess();
-  } else if (forget) {
-    // a recognized number (e.g. a typo of a member's): remove its failed attempts from the log
-    const ph = forget.dataset.saForget;
-    if (!confirm(`להסיר את הניסיונות של ${fmtPhone(ph)} מהרשימה?`)) return;
-    const { data, error } = await sb.from("site_logins").delete().eq("phone", ph).eq("ok", false).select("id");
-    // no delete permission yet (42501) or no policy (0 rows): the SQL hasn't run
-    if ((!error && !data?.length) || error?.code === "42501" || /permission/i.test(error?.message || "")) toast("כדי להסיר, צריך להריץ ב-Supabase את site_logins_delete.sql");
-    else toast(error ? "ההסרה נכשלה: " + error.message : "הוסר");
-    await loadSiteAccess(); renderSiteAccess();
-  } else if (allow) {
-    const name = prompt(`שם עבור ${fmtPhone(allow.dataset.saAllow)}:`);
-    if (name !== null) await siteAddPhone(name, allow.dataset.saAllow);
-  } else if (e.target.closest("[data-sa-approve]")) {
-    // these devices are fine: the alert goes away (and comes back only for a device not seen yet)
-    const ph = e.target.closest("[data-sa-approve]").dataset.saApprove;
-    const keys = [...(siteAcc.ok?.get(ph)?.devices.keys() || [])];
-    const { data, error } = await sb.from("site_phones").update({ devices_ok: keys }).eq("phone", ph).select("phone");
-    if (error && /devices_ok|PGRST204/.test(`${error.code} ${error.message}`)) toast("כדי לאשר, צריך להריץ ב-Supabase את site_devices_ok.sql");
-    else toast(error || !data?.length ? "האישור נכשל" : "אושר");
-    await loadSiteAccess(); renderSiteAccess();
-  } else if (e.target.closest("[data-sa-refresh]")) {
-    await loadSiteAccess(); renderSiteAccess();
-  }
-});
-
-document.addEventListener("change", async (e) => {
-  const n = e.target.closest("[data-sa-name]");
-  if (!n) return;
-  const { error } = await sb.from("site_phones").update({ name: n.value.trim() }).eq("phone", n.dataset.saName);
-  toast(error ? "השמירה נכשלה" : "נשמר");
-  if (!error) { const p = siteAcc.phones.find((x) => x.phone === n.dataset.saName); if (p) p.name = n.value.trim(); }
+  const b = e.target.closest("[data-sa-approve]");
+  if (!b) return;
+  // these devices are fine: the alert goes away (and comes back only for a device not seen yet)
+  const p = personOf(b.dataset.saApprove);
+  await saveSteps("אושר", () => memberRow(p, { devices_ok: [...siteAcc.ok.get(p.email).devices.keys()] }));
 });

@@ -339,7 +339,7 @@ body::before {
 .sched-links { margin-inline-start: auto; display: inline-flex; gap: 16px; }
 .sched-links .link-btn { margin: 0; }
 
-/* entry by phone number (gate.js): hide the site until a listed number is entered */
+/* entry with Google (gate.js): hide the site until an approved person is signed in */
 html.locked body > *:not(#gate) { display: none !important; }
 #gate { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .gate-box { width: min(340px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 22px; text-align: center; display: grid; gap: 10px; }
@@ -538,3 +538,78 @@ button.duty-chip { cursor: pointer; }
 /* dropdown lists in admin follow the page colors (they were white with light text) */
 .adm select, .adm select option, .adm select optgroup { color: var(--ink); background-color: var(--bg); }
 .adm select option:checked { background-color: var(--accent); color: #1a1408; }
+
+/* 2026-12-26: entry with Google + one users table (gate.js, users-admin.js); .adm is also used on the management site */
+.adm[hidden] { display: none; }
+.gate-box #gate-name, .gate-box #gate-phone { font-size: 1.1rem; letter-spacing: normal; min-width: 0; width: 100%; }
+.gate-box .btn { min-height: 46px; } .gate-box label { text-align: start; margin-bottom: -6px; }
+.gate-hint { margin: 0; color: var(--muted); } .gate-ok { margin: 0; font-weight: 700; font-size: 1.15rem; }
+.gate-who { margin: 6px 0 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.gate-box .gate-link { background: none; border: 0; padding: 4px; font-weight: 400; color: var(--accent-ink); text-decoration: underline; }
+.adm-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #b3261e; color: #fff; font-size: .8rem; font-weight: 700; }
+.u-req { border: 2px solid var(--accent); border-radius: 12px; padding: 12px 14px; margin: 8px 0 14px; } .u-req h2 { font-size: 1.1rem; margin: 0 0 6px; }
+.u-req ul { list-style: none; margin: 0; padding: 0; } .u-req li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 0; }
+.u-req li + li { border-top: 1px solid var(--line); } .u-req small { display: block; color: var(--muted); } .u-req-act { display: inline-flex; gap: 12px; align-items: center; }
+.u-table td { vertical-align: middle; }
+.u-in { font: inherit; font-size: .92rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 110px; }
+.u-mail { min-width: 210px; } .u-table .u-phone { min-width: 118px; }
+.u-roles { min-width: 160px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: .92rem; }
+.u-roles summary { padding: 6px 10px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; } .u-roles summary::-webkit-details-marker { display: none; }
+.u-roles summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); } .u-roles[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.u-roles-list { display: grid; border-top: 1px solid var(--line); padding: 4px; } .u-roles label { display: flex; gap: 8px; align-items: center; min-height: 38px; padding: 0 6px; border-radius: 6px; cursor: pointer; } .u-roles label:hover { background: rgba(127, 127, 127, .14); }
+.u-roles input, .adm .add-user .u-roles input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; min-width: 0; margin: 0; padding: 0; } .add-user .u-roles { flex: 0 1 220px; }
+@media (max-width: 1100px) { /* one card per person */
+  .u-table, .u-table tbody { display: block; } .u-table thead { display: none; }
+  .u-table tr { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; } .u-table tr[hidden] { display: none; }
+  .u-table td { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; border: 0; padding: 0; text-align: start; min-width: 0; }
+  .u-table td::before { content: attr(data-l); color: var(--muted); font-size: .85rem; }
+  .u-table td.u-act { display: block; } .u-table .u-in { min-width: 0; min-height: 42px; } .u-table bdi { overflow-wrap: anywhere; }
+}
+.gate-box .btn, .adm-btn, .adm .btn { color: #1b1408; } /* dark on gold, as everywhere else (white was under 4.5:1) */
+.adm .sa-alert .sa-approve { color: #7a2a1e; }
+.u-req { background: var(--surface); margin: 0; }
+/* the change log (WorshipAndSound/manage.js), on the management site and on admin.html */
+.history-btn { background: none; border: 1px solid var(--line, rgba(255,255,255,.18)); color: var(--muted, inherit); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: .88rem; cursor: pointer; }
+.history-btn:hover, .history-btn[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
+.lg-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.lg-views .history-btn { min-height: 40px; }
+.lg-views .history-btn[aria-pressed="true"] { font-weight: 700; }
+.lg-search { width: 100%; max-width: 420px; min-height: 44px; font: inherit; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+[data-theme="light"] .lg-search { background: #fff; }
+.lg-day { margin: 24px 0 4px; font-size: 1rem; color: var(--accent-ink); }
+.lg-list { list-style: none; margin: 0; padding: 0; }
+.lg-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(90px, 180px); gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lg-row time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg-body { margin: 0; overflow-wrap: anywhere; }
+.lg-verb { font-weight: 700; margin-inline-end: 4px; }
+.lg-good { color: #7ddba0; } .lg-bad { color: #ffb4a8; } .lg-same { color: #a9c7f5; }
+[data-theme="light"] .lg-good { color: #17683a; } [data-theme="light"] .lg-bad { color: #b3261e; } [data-theme="light"] .lg-same { color: #1f4f96; }
+.lg-meet { color: var(--muted); white-space: nowrap; margin-inline-start: 6px; }
+.lg-detail { margin: 4px 0 0; color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.lg-detail summary { cursor: pointer; padding: 4px 0; } .lg-detail p { margin: 0; white-space: pre-line; }
+.lg-who { text-align: end; overflow-wrap: anywhere; }
+#log-list [data-log-more] { margin-top: 16px; }
+@media (max-width: 600px) {
+  .lg-row { grid-template-columns: 48px minmax(0, 1fr); gap: 2px 10px; }
+  .lg-who { grid-column: 2; text-align: start; color: var(--muted); font-size: .9rem; }
+}
+/* "משתמשים" and "שימושים" (admins only): red, so it stands apart from the others */
+.tabs button.tab-admin { color: #ff8a7a; font-weight: 700; background: rgba(214, 60, 45, .16); border-radius: 8px 8px 0 0; }
+.tabs button.tab-admin:hover { color: #ffb0a4; } .tabs button.tab-admin[aria-selected="true"] { color: #fff; background: rgba(214, 60, 45, .42); border-bottom-color: #ff6b57; }
+[data-theme="light"] .tabs button.tab-admin { color: #a3261a; background: rgba(179, 38, 30, .1); } [data-theme="light"] .tabs button.tab-admin[aria-selected="true"] { color: #fff; background: #b3261e; border-bottom-color: #7a1a12; }
+#admin > *, #usage > * { min-width: 0; }
+
+/* tithes and offerings: one slim line, centred in the row of the "ניהול" button, so nothing below moves down */
+.header-inner .ws-link { order: 1; }
+.give { order: 2; display: flex; align-items: center; justify-content: center; gap: 4px 14px; margin: 0 auto; padding: 5px 16px; min-height: 40px; color: var(--ink); background: var(--surface); border: 1px solid var(--accent); border-radius: 999px; }
+.give h2 { margin: 0; font-size: 1rem; color: var(--accent-ink); white-space: nowrap; }
+.give dl { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-size: .92rem; }
+.give dl > div { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.give dt { color: var(--muted); } .give dd { display: flex; align-items: center; gap: 5px; margin: 0; font-weight: 700; }
+#give-copy { font: inherit; font-size: .82rem; min-height: 28px; min-width: 70px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--accent); background: none; color: var(--accent-ink); cursor: pointer; }
+#give-copy:hover { background: var(--accent); color: #14171f; }
+@media (min-width: 1100px) { .header-inner:has(.ws-link:not([hidden]))::after { content: ""; order: 3; width: 120px; } } /* balances the button, so the line sits in the middle */
+@media (max-width: 860px) {
+  .give { flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; padding: 8px 14px; border-radius: 14px; }
+  .give dl { order: 3; flex-basis: 100%; }
+}

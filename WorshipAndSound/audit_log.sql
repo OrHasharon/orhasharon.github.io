@@ -15,7 +15,7 @@ create index if not exists audit_log_at on or_hasharon_worship.audit_log (at des
 create index if not exists audit_log_cat on or_hasharon_worship.audit_log (cat, at desc, id desc);
 alter table or_hasharon_worship.audit_log enable row level security;
 drop policy if exists "allowed read log" on or_hasharon_worship.audit_log;
-create policy "allowed read log" on or_hasharon_worship.audit_log for select to authenticated using (or_hasharon_worship.is_allowed());
+-- (who may read it: admins and the "לוגים" role, site_members.sql)
 revoke all on or_hasharon_worship.audit_log from anon, authenticated;
 grant select on or_hasharon_worship.audit_log to authenticated; -- read only: nobody can edit or erase the log from the site
 
@@ -24,7 +24,8 @@ language sql stable security definer set search_path = '' as $$
   select case when coalesce(mail, '') = '' then null else coalesce(
     (select coalesce(nullif(trim(m.name), ''), nullif(trim(u.display_name), ''))
        from or_hasharon_worship.allowed_users u left join or_hasharon_worship.members m on m.id = u.member_id
-      where lower(u.email) = lower(mail) limit 1), mail) end;
+      where lower(u.email) = lower(mail) limit 1),
+    (select nullif(trim(d.display_name), '') from or_hasharon_worship.duty_editors d where lower(d.email) = lower(mail) limit 1), mail) end;
 $$;
 create or replace function or_hasharon_worship.log_role(r text, inst text) returns text
 language sql immutable set search_path = '' as $$
@@ -112,10 +113,10 @@ begin
 
   elsif tg_table_name = 'allowed_users' then
     nm := or_hasharon_worship.log_name(r ->> 'email');
-    if tg_op = 'INSERT' then perform or_hasharon_worship.log_add(null, 'users', 'add', null, nm, case when (n ->> 'is_admin')::boolean then 'מנהל/ת' end); return null; end if;
+    if tg_op = 'INSERT' then perform or_hasharon_worship.log_add(null, 'users', 'add', null, nm || case when (n ->> 'is_admin')::boolean then ': הרשאת ניהול' else ': צוות הלל וסאונד' end); return null; end if;
     if tg_op = 'DELETE' then
       select coalesce((select m.name from or_hasharon_worship.members m where m.id = (o ->> 'member_id')::bigint), nullif(o ->> 'display_name', ''), o ->> 'email') into nm;
-      perform or_hasharon_worship.log_add(null, 'users', 'remove', null, nm); return null;
+      perform or_hasharon_worship.log_add(null, 'users', 'remove', null, nm || case when (o ->> 'is_admin')::boolean then ': הרשאת ניהול' else ': צוות הלל וסאונד' end); return null;
     end if;
     if o ->> 'is_admin' is distinct from n ->> 'is_admin' then
       perform or_hasharon_worship.log_add(null, 'users', case when (n ->> 'is_admin')::boolean then 'add' else 'remove' end, null, nm || ': הרשאת ניהול');

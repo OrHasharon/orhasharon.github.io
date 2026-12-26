@@ -1,4 +1,4 @@
-// WorshipAndSound (email sign-in + allow-list once login_migration.sql ran): sign-up for worship/sound teams + editable team info (Supabase, schema or_hasharon_worship)
+// "ניהול", the management site (at /WorshipAndSound/, which was its name until 2026-12-26; email sign-in + allow-list once login_migration.sql ran): sign-up for worship/sound teams + editable team info (Supabase, schema or_hasharon_worship)
 const SUPABASE_URL = "https://pualpwrkztjzhgpaqudm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -89,19 +89,26 @@ async function fetchSignups() {
   }
 }
 
+// who preaches at each meeting, in which series, and whether they confirmed (the "דרשות" tab, sermons.js)
+async function loadPlans() {
+  const { data, error } = await sb.from("meeting_sermons").select("*");
+  if (!error || !state.plans) state.plans = new Map((data || []).map((x) => [x.meeting_date, x]));
+}
+
 async function loadAll() {
   const [members, signups, meetings, former] = await Promise.all([
     sb.from("members").select("*").eq("active", true).order("name"),
     fetchSignups(),
     loadMeetings(),
     sb.from("members").select("*").eq("active", false),
+    loadPlans(),
   ]);
   state.former = former.data || [];
   if (members.error) throw members.error;
   if (signups.error) throw signups.error;
   state.members = members.data;
-  renameInstrument("תוף", "קחון");
-  for (const name of GROUPS) {
+  if (isTeam) renameInstrument("תוף", "קחון");
+  if (isTeam) for (const name of GROUPS) {
     if (state.members.some((m) => m.name === name)) continue;
     const { data } = await sb.from("members").insert({ name, notes: GROUP, can_lead: true }).select().single();
     if (data) state.members.push(data);
@@ -301,7 +308,7 @@ function inviteText(m, { role, instrument, date, token }) {
     `שיבץ/ה: ${myName()}\n\n` +
     `✅ לאישור: ${base}&a=yes\n` +
     `❌ לא אוכל (עם סיבה): ${base}&a=no\n\n` +
-    `_הודעה ממערכת OrHasharon/WorshipAndSound_`;
+    `_הודעה ממערכת ניהול · קהילת אור השרון_`;
 }
 
 function showInviteDialog(m, contact, inv, text = inviteText(m, inv), title = `${esc(m.name)} שובץ/ה, ממתין/ה לאישור ⏳`) {
@@ -317,7 +324,7 @@ function showInviteDialog(m, contact, inv, text = inviteText(m, inv), title = `$
     <div class="sl-actions">
       <a class="btn wa" href="${wa}" target="_blank" rel="noopener">${WA_ICON} שליחה בוואטסאפ</a>
       ${mail ? `<a class="btn ghost" href="${mail}">✉️ שליחה במייל</a>` : ""}
-      ${inv.token && inv.pending ? `<button class="btn ghost" type="button" data-no-confirm="${inv.token}">${CHECK_ICON} לא צריך אישור</button>` : ""}
+      ${inv.token && inv.pending ? `<button class="btn ghost" type="button" data-no-confirm="${inv.token}"${inv.sermon ? ` data-sermon="${inv.date}"` : ""}>${CHECK_ICON} לא צריך אישור</button>` : ""}
     </div></div>`;
   if (!d.open) d.showModal();
 }
@@ -339,7 +346,7 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-close-invite]") || e.target.id === "invite-dialog") document.getElementById("invite-dialog")?.close();
   const nc = e.target.closest("[data-no-confirm]");
-  if (nc) markConfirmed(nc.dataset.noConfirm);
+  if (nc) nc.dataset.sermon ? srConfirmed(nc.dataset.sermon) : markConfirmed(nc.dataset.noConfirm);
 });
 
 // "no confirmation needed": the sign-up is confirmed right away, nothing waits for an answer
@@ -460,143 +467,45 @@ async function deactivate(id) {
 // ---------- users (admins only) ----------
 let allowed = [];
 let isAdmin = false;
-let myMemberId = null; // the team member linked to the signed-in user (Users tab)
+let myMemberId = null; // the team member linked to the signed-in user (the "משתמשים" tab)
+let isTeam = false; // "צוות הלל וסאונד" (allowed_users): signs up, edits the team, the songs and the meeting's texts
+let myRoles = []; // duty_editors.roles: duty / meetings / sermons / logs
+// which permission opens each tab (given in the "משתמשים" tab); a tab that isn't here is open to everyone who may enter
+const TAB_ROLE = { signup: "team", team: "team", songs: "team", sermons: "sermons", meetings: "meetings", duty: "duty", manage: "logs", admin: "admin", usage: "admin" };
+const mayTab = (t) => isAdmin || !TAB_ROLE[t] || (TAB_ROLE[t] === "team" ? isTeam : myRoles.includes(TAB_ROLE[t]));
 
+// the people themselves (permissions, phones, names) are managed in the "משתמשים" tab: ../users-admin.js
 async function loadUsers() {
   const { data, error } = await sb.from("allowed_users").select("*").order("added_at");
   if (!error) allowed = data;
 }
 
-function renderUsers() {
-  const self = (u) => u.email.toLowerCase() === user.email.toLowerCase();
-  $("users").innerHTML = `<div class="team-section"><h2>משתמשים מורשים</h2>
-    <p class="hint">רק כתובות שברשימה יכולות להיכנס לאתר.</p>
-    <div class="duty-table users-table"><table><thead><tr><th>מייל</th>${state.invitesReady ? "<th>טלפון</th><th>איש/אשת צוות</th>" : ""}<th>תפקיד</th><th>נוסף ע״י</th><th></th></tr></thead><tbody>
-    ${allowed.map((u) => `<tr><td dir="ltr">${esc(u.email)}</td>
-      ${state.invitesReady ? `<td><input class="u-phone" type="tel" dir="ltr" data-u-phone="${esc(u.email)}" value="${esc(u.phone || "")}" placeholder="050-0000000"></td>
-      <td><select class="u-member" data-u-member="${esc(u.email)}"><option value="">—</option>${[...state.members].sort((a, b) => a.name.localeCompare(b.name, "he")).map((m) => `<option value="${m.id}"${m.id === u.member_id ? " selected" : ""}>${esc(m.name)}</option>`).join("")}<option value="__new">➕ שם חדש…</option></select>${byId(u.member_id) ? `<button class="link-btn u-rename" type="button" data-u-rename="${esc(u.email)}" title="שינוי השם" aria-label="שינוי השם של ${esc(byId(u.member_id).name)}">✏️</button>` : ""}</td>` : ""}
-      <td>${u.is_admin ? "מנהל/ת" : "משתמש/ת"}</td><td dir="ltr">${esc(u.added_by || "")}</td>
-      <td>${self(u) ? "" : `<button class="link-btn" data-toggle-admin="${esc(u.email)}">${u.is_admin ? "הסרת ניהול" : "הפיכה למנהל/ת"}</button> · <button class="link-btn" data-del-user="${esc(u.email)}">הסרה</button>`}</td></tr>`).join("")}
-    </tbody></table></div>
-    <form class="add-user"><input name="email" type="email" required placeholder="name@gmail.com" dir="ltr">
-      <label><input type="checkbox" name="admin"> מנהל/ת</label><button class="btn" type="submit">הוספה</button></form></div>`;
-}
-
-document.addEventListener("submit", async (e) => {
-  if (!e.target.matches(".add-user")) return;
-  e.preventDefault();
-  const f = new FormData(e.target);
-  const email = f.get("email").trim().toLowerCase();
-  const { error } = await sb.from("allowed_users").insert({ email, is_admin: f.has("admin") });
-  toast(error ? (error.code === "23505" ? "הכתובת כבר ברשימה" : "ההוספה נכשלה") : `${email} נוסף/ה`);
-  await loadUsers(); render();
-});
-document.addEventListener("click", async (e) => {
-  const del = e.target.closest("[data-del-user]");
-  const adm = e.target.closest("[data-toggle-admin]");
-  if (del) {
-    if (!confirm(`להסיר את ${del.dataset.delUser}?`)) return;
-    const { error } = await sb.from("allowed_users").delete().eq("email", del.dataset.delUser);
-    toast(error ? "ההסרה נכשלה" : "הוסר/ה"); await loadUsers(); render();
-  } else if (adm) {
-    const u = allowed.find((x) => x.email === adm.dataset.toggleAdmin);
-    const { error } = await sb.from("allowed_users").update({ is_admin: !u.is_admin }).eq("email", u.email);
-    toast(error ? "העדכון נכשל" : "עודכן"); await loadUsers(); render();
-  }
-});
-
-document.addEventListener("change", async (e) => {
-  const ph = e.target.closest("[data-u-phone]"), mm = e.target.closest("[data-u-member]");
-  if (!ph && !mm) return;
-  const email = (ph || mm).dataset[ph ? "uPhone" : "uMember"];
-  // a new name (not necessarily on the worship team — e.g. someone who brings the parasha or the sermon): a text box
-  // right in the row (a browser popup can be blocked)
-  if (mm && mm.value === "__new") {
-    const td = mm.parentElement;
-    td.innerHTML = `<span class="u-newname"><input data-u-newname="${esc(email)}" placeholder="שם מלא" autocomplete="off">
-      <button class="btn" type="button" data-u-newname-save="${esc(email)}">הוספה</button></span>`;
-    td.querySelector("input").focus();
-    return;
-  }
-  const patch = ph ? { phone: ph.value.trim() || null } : { member_id: mm.value ? Number(mm.value) : null };
-  if (ph && patch.phone && waNumber(patch.phone).length < 11) { toast("מספר טלפון לא תקין"); return; }
-  const { error } = await sb.from("allowed_users").update(patch).eq("email", email);
-  toast(error ? "השמירה נכשלה" : "נשמר");
-  await loadUsers();
-  if (mm) render(); // the list shows the new name
-});
-
-// the new name typed in the users tab: add it (as a name outside the worship team) and link it to that user
-async function saveNewName(email) {
-  const input = document.querySelector(`[data-u-newname="${CSS.escape(email)}"]`);
-  const name = (input?.value || "").trim();
-  if (!name) { input?.focus(); return; }
-  let m = state.members.find((x) => x.name.trim() === name);
-  if (!m) {
-    const { data, error } = await sb.from("members").insert({ name, notes: OUTSIDE, active: true }).select().single();
-    if (error || !data) { toast("לא הצלחתי להוסיף את השם", { error: true }); return; }
-    m = data; state.members.push(m); state.members.sort((a, b) => a.name.localeCompare(b.name, "he"));
-  }
-  const { error } = await sb.from("allowed_users").update({ member_id: m.id }).eq("email", email);
-  toast(error ? "השמירה נכשלה" : `נוסף: ${name}`);
-  await loadUsers();
-  render();
-}
-
-// rename the person linked to a user, in the row itself: the same name everywhere on the site (team, sign-up, history)
-function openRename(btn) {
-  const email = btn.dataset.uRename, m = byId(allowed.find((u) => u.email === email)?.member_id);
-  if (!m) return;
-  const td = btn.parentElement;
-  td.innerHTML = `<span class="u-newname"><input data-u-rename-to="${esc(email)}" value="${esc(m.name)}" aria-label="שם חדש" autocomplete="off">
-    <button class="btn" type="button" data-u-rename-save="${esc(email)}">שמירה</button><button class="link-btn" type="button" data-u-rename-cancel>ביטול</button></span>`;
-  const input = td.querySelector("input"); input.focus(); input.select();
-}
-async function saveRename(email) {
-  const input = document.querySelector(`[data-u-rename-to="${CSS.escape(email)}"]`), u = allowed.find((x) => x.email === email), m = byId(u?.member_id);
-  const name = (input?.value || "").replace(/\s+/g, " ").trim();
-  if (!m) return;
-  if (!name) { input.focus(); return; }
-  if (name === m.name) { render(); return; }
-  const old = m.name;
-  if (!(await updateMember(m.id, { name }))) return; // (it says why: the name is taken / the save failed)
-  // the community site's own copy of the name, when it was the same
-  if (u.display_name && u.display_name.trim() === old.trim()) {
-    const { error } = await sb.from("allowed_users").update({ display_name: name }).eq("email", email);
-    if (error) toast("השם שונה כאן, אבל לא באתר הקהילה", { error: true });
-  }
-  state.members.sort((a, b) => a.name.localeCompare(b.name, "he"));
-  await loadUsers(); render();
-}
-document.addEventListener("click", (e) => {
-  const o = e.target.closest("[data-u-rename]"), s = e.target.closest("[data-u-rename-save]");
-  if (o) openRename(o); else if (s) saveRename(s.dataset.uRenameSave); else if (e.target.closest("[data-u-rename-cancel]")) render();
-});
-document.addEventListener("keydown", (e) => {
-  const i = e.target.closest?.("[data-u-rename-to]");
-  if (i && e.key === "Enter") { e.preventDefault(); saveRename(i.dataset.uRenameTo); } else if (i && e.key === "Escape") render();
-});
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-u-newname-save]"); if (b) saveNewName(b.dataset.uNewnameSave); });
-document.addEventListener("keydown", (e) => { const i = e.target.closest?.("[data-u-newname]"); if (i && e.key === "Enter") { e.preventDefault(); saveNewName(i.dataset.uNewname); } });
-
 // ---------- shell ----------
 function render() {
+  if (!mayTab(state.tab)) state.tab = "next";
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
-  for (const id of ["next", "signup", "team", "songs", "deck", "users", "manage"]) $(id).hidden = state.tab !== id;
+  for (const id of ["next", "signup", "team", "songs", "deck", "sermons", "meetings", "duty", "manage", "admin", "usage"]) $(id).hidden = state.tab !== id;
   $("more").hidden = true;
+  if (!/^(admin|usage)$/.test(state.tab)) { ppl.shown = false; if (ppl.changed) { ppl.changed = false; loadUsers(); loadAll().then(render).catch(console.error); } }
+  if (state.stale) { state.stale = false; loadMeetings().then((m) => { state.meetings = m; if (!/^(meetings|duty)$/.test(state.tab)) render(); }); }
   if (state.tab === "next") { if (typeof renderNextTab === "function") renderNextTab(); } // next-card.js
   else if (state.tab === "signup") renderSignup();
   else if (state.tab === "team") renderTeam();
   else if (state.tab === "songs") renderSongs();
   else if (state.tab === "deck" && typeof renderPresTab === "function") renderPresTab();
+  else if (state.tab === "sermons") renderSermons(); // sermons.js
   else if (state.tab === "manage") renderManage(); // manage.js
-  else renderUsers();
+  else if (/^(admin|usage)$/.test(state.tab)) { if (isAdmin) openAdminTab(); } // ../users-admin.js
+  else if (state.tab === "meetings") renderMeetingsAdmin(); // ../admin-duty.js, both
+  else if (state.tab === "duty") { renderRosterAdmin(); renderDuty(); }
 }
+// dates, places or duty teams were changed in their tabs: the other tabs read them again when opened
+function meetingsChanged() { state.stale = true; }
 
 document.addEventListener("click", (e) => {
   const t = e.target;
   const tab = t.closest(".tabs button");
-  if (tab) { state.tab = tab.dataset.tab; state.editing = null; state.history = false; render(); return; }
+  if (tab) { ppl.shown = false; state.tab = tab.dataset.tab; state.editing = null; state.history = false; render(); if (/^(next|sermons)$/.test(state.tab)) loadPlans().then(() => /^(next|sermons)$/.test(state.tab) && render()); return; }
   if (t.closest("[data-history]")) { state.history = !state.history; state.shown = PAGE; render(); return; }
   if (t.closest("[data-remove]")) { removeSignup(Number(t.closest("[data-remove]").dataset.remove)); return; }
   if (t.closest("[data-deactivate]")) { deactivate(Number(t.closest("[data-deactivate]").dataset.deactivate)); return; }
@@ -666,7 +575,10 @@ $("email-login").addEventListener("submit", async (e) => {
 });
 
 // Google is the sign-in; password / email-link forms stay hidden as a fallback
-$("google").addEventListener("click", () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo } }));
+$("google").addEventListener("click", () => {
+  try { localStorage.removeItem("oh-admin-login"); } catch {} // Google's answer comes back here, not to the entry screen
+  sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+});
 document.addEventListener("click", (e) => {
   if (e.target.closest("#logout")) sb.auth.signOut().then(() => location.reload());
 });
@@ -717,8 +629,17 @@ async function startOpen() {
   }
 }
 
+function showTabs() {
+  document.querySelectorAll(".tabs [data-tab]").forEach((b) => { b.hidden = !mayTab(b.dataset.tab); });
+}
+function showWho() {
+  $("who").innerHTML = `${esc(user.user_metadata?.full_name || user.email)} · <button class="link-btn" id="logout">התנתקות</button>`;
+}
+// /WorshipAndSound/#admin (the old admin.html, the requests number on the community site) opens the "משתמשים" tab, also after signing in
+let wantAdmin = location.hash === "#admin";
+try { if (wantAdmin) sessionStorage.setItem("oh-tab", "admin"); else wantAdmin = sessionStorage.getItem("oh-tab") === "admin"; } catch {}
 async function start() {
-  if (!(await loginEnabled())) { await consumeAuthRedirect(); return startOpen(); }
+  if (!(await loginEnabled())) { isTeam = true; showTabs(); await consumeAuthRedirect(); return startOpen(); }
   const authErr = await consumeAuthRedirect();
   const { data: { session } } = await sb.auth.getSession();
   user = session?.user || null;
@@ -731,7 +652,8 @@ async function start() {
     $("noaccess").innerHTML = `מחובר/ת בתור <b dir="ltr">${esc(user.email)}</b> ✓<br>אבל המערכת עדיין לא הוגדרה עד הסוף: צריך להריץ את סקריפט ההגדרה (auth_migration.sql) ב-Supabase. אחרי שהוא רץ, רעננו את הדף.<br><button class="link-btn" id="logout">התנתקות</button>`;
     return;
   }
-  if (meErr || !me) {
+  if (!meErr) { const { data: roles } = await sb.rpc("my_editor_roles"); myRoles = roles || []; }
+  if (meErr || (!me && !myRoles.length)) {
     showLogin();
     $("email-login").hidden = true; $("pw-login").hidden = true; $("magic-toggle").hidden = true;
     $("google").hidden = true;
@@ -739,15 +661,19 @@ async function start() {
     $("noaccess").innerHTML = `מחובר/ת בתור <b dir="ltr">${esc(user.email)}</b>, אבל הכתובת עדיין לא ברשימת המורשים. בקשו מאוריה להוסיף אותה.<br><button class="link-btn" id="logout">התחברות עם חשבון אחר</button>`;
     return;
   }
-  isAdmin = me.is_admin; myMemberId = me.member_id ?? null;
-  if (typeof applyRepairs === "function") applyRepairs().catch(() => {}); // repairs.js, once, by whoever of the team signs in
-  try { localStorage.setItem("oh-access", "1"); } catch {} // signed in here = no entry code on the community site (gate.js)
-  document.querySelector('[data-tab="users"]').hidden = !isAdmin;
-  if (isAdmin) await loadUsers();
-  if (typeof logReady === "function") logReady().catch(() => {}); // the management tab (manage.js), for everyone signed in
+  isTeam = !!me; isAdmin = !!me?.is_admin; myMemberId = me?.member_id ?? null;
+  if (!me) { // a role without the worship team: their name comes from the users table (shown at the top and on uploads)
+    const { data: mine } = await sb.from("site_members").select("name").eq("email", user.email.toLowerCase()).maybeSingle();
+    if (mine?.name) user.user_metadata = { ...user.user_metadata, full_name: mine.name };
+  }
+  if (isTeam && typeof applyRepairs === "function") applyRepairs().catch(() => {}); // repairs.js, once, by whoever of the team signs in
+  try { localStorage.setItem("oh-access", isAdmin ? "admin" : "member"); } catch {} // signed in here = the community site opens too (gate.js)
+  showTabs();
+  if (isAdmin) { await loadUsers(); adminReady().catch(() => {}); if (wantAdmin) state.tab = "admin"; }
+  try { sessionStorage.removeItem("oh-tab"); } catch {}
   $("login").hidden = true;
   document.querySelector(".tabs").hidden = false;
-  $("who").innerHTML = `${esc(user.user_metadata?.full_name || user.email)} · <button class="link-btn" id="logout">התנתקות</button>`;
+  showWho();
   $("status").textContent = "טוען…";
   try {
     await loadAll();

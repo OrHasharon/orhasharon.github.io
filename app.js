@@ -216,9 +216,8 @@ function renderSchedule(meetings) {
 
 // ---- duty swap: someone on duty asks another team (duty.sql → duty_swap_request; approval on duty.html) ----
 const swap = { open: false, busy: false, err: "", result: null };
-const myPhone = () => { try { return localStorage.getItem("oh-phone") || ""; } catch { return ""; } };
 const SWAP_ERR = {
-  not_member: "המספר שאיתו נכנסת לאתר לא ברשימה. פנו למיכל.",
+  not_member: "מספר הטלפון שלך לא ברשימת התורנויות. פנו למיכל.",
   not_on_duty: "המספר שלך לא משויך לצוות הזה בתאריך שבחרת. פנו למיכל.",
   bad_team: "בחרו צוות אחר להחלפה.",
   no_phone: "לצוות הזה עוד אין טלפון ברשימה — פנו למיכל.",
@@ -230,7 +229,7 @@ function swapHtml(upcoming) {
   const opt = (r) => `<option value="${r.m.iso}|${esc(r.t)}">${r.m.dateText.slice(0, 5)} · ${esc(r.t)}</option>`;
   let body = "";
   if (swap.open) {
-    if (!myPhone()) body = `<p class="swap-note">בקשת החלפה נשלחת מהטלפון שאיתו נכנסים לאתר (מספר מהרשימה).</p>`;
+    if (window.ohMe && !window.ohMe.phone) body = `<p class="swap-note">כדי לבקש החלפה צריך שמספר הטלפון שלך יהיה רשום באתר. פנו למיכל.</p>`;
     else if (swap.result) {
       const r = swap.result;
       body = `<p class="swap-ok">הבקשה מוכנה ✓ — שלחו אותה בוואטסאפ. כשהצד השני יאשר, השיבוץ באתר יתעדכן לבד.</p>
@@ -254,7 +253,8 @@ async function swapSend(meetings) {
   if (!fm || !tm || fIso === tIso) { swap.err = SWAP_ERR.bad_dates; renderSchedule(meetings); return; }
   swap.busy = true; swap.err = ""; renderSchedule(meetings);
   try {
-    const r = await dutyRpc("duty_swap_request", { p_phone: myPhone(), p_from: fIso, p_from_duty: fm.duty, p_to_team: tTeam, p_to: tIso, p_to_duty: tm.duty });
+    const { data: r, error } = await window.ohRpc("duty_swap_ask", { p_from: fIso, p_from_duty: fm.duty, p_to_team: tTeam, p_to: tIso, p_to_duty: tm.duty });
+    if (error) throw error;
     if (r.error) swap.err = SWAP_ERR[r.error] || "הבקשה לא נוצרה";
     else {
       const url = location.origin + "/duty.html?s=" + r.token;
@@ -320,6 +320,13 @@ function guideHtml() {
 loadMeetings()
   .then(renderSchedule)
   .catch(() => {}); // the schedule is a bonus; the videos still work without it
+
+// tithes and offerings: copy the account number
+$("give-copy").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText("1480072"); b.textContent = "הועתק ✓"; } catch { b.textContent = "לא הועתק"; }
+  setTimeout(() => { b.textContent = "העתקה"; }, 2000);
+});
 
 // "updated as of": the last successful check of YouTube + the sheet (the schedule itself is read live)
 const fmtStamp = (d) => `${fmtDate(d.toLocaleDateString("en-CA"))} בשעה ${d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}`;

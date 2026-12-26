@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>צוותי הלל וסאונד · אור השרון</title>
+  <title>ניהול · אור השרון</title>
   <script src="../theme.js?v=2"></script>
   <script src="../icons.js?v=3"></script>
   <meta name="description" content="יְהִי שֵׁם יְהוָה מְבֹרָךְ; מֵעַתָּה וְעַד־עוֹלָם. מִמִּזְרַח־שֶׁמֶשׁ עַד־מְבוֹאוֹ; מְהֻלָּל שֵׁם יְהוָה">
-  <meta property="og:title" content="צוותי הלל וסאונד · קהילת אור השרון">
+  <meta property="og:title" content="ניהול · קהילת אור השרון">
   <meta property="og:description" content="יְהִי שֵׁם יְהוָה מְבֹרָךְ; מֵעַתָּה וְעַד־עוֹלָם. מִמִּזְרַח־שֶׁמֶשׁ עַד־מְבוֹאוֹ; מְהֻלָּל שֵׁם יְהוָה">
   <meta property="og:url" content="https://orhasharon.github.io/WorshipAndSound/">
   <meta property="og:type" content="website">
@@ -18,8 +18,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&family=Noto+Sans+Hebrew:wght@400..700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-  <link rel="stylesheet" href="../style.css?v=49">
-  <link rel="stylesheet" href="ws.css?v=101">
+  <link rel="stylesheet" href="../style.css?v=74">
+  <link rel="stylesheet" href="ws.css?v=102">
 </head>
 <body>
   <header class="site-header">
@@ -27,7 +27,7 @@
       <div class="brand">
         <img class="logo" src="../logo.png" alt="" width="64" height="64">
         <div>
-          <h1>צוותי הלל וסאונד</h1>
+          <h1>ניהול</h1>
           <p class="tagline verse">יְהִי שֵׁם יְהוָה מְבֹרָךְ; מֵעַתָּה וְעַד־עוֹלָם. מִמִּזְרַח־שֶׁמֶשׁ עַד־מְבוֹאוֹ; מְהֻלָּל שֵׁם יְהוָה</p>
         </div>
       </div>
@@ -37,7 +37,7 @@
 
   <main class="wrap">
     <section id="login" class="login" hidden>
-      <h2>כניסה לצוותי הלל וסאונד</h2>
+      <h2>כניסה לניהול</h2>
       <p>כדי לראות ולערוך את השיבוצים צריך להתחבר עם חשבון ה-Gmail שלכם.</p>
       <button id="google" class="btn google-main" type="button">התחברות עם Google</button>
       <form id="pw-login" class="pw-login" hidden>
@@ -64,9 +64,13 @@
       <button role="tab" data-tab="signup" aria-selected="false">שיבוץ</button>
       <button role="tab" data-tab="team" aria-selected="false">הצוות</button>
       <button role="tab" data-tab="songs" aria-selected="false">שירים</button>
-      <button role="tab" data-tab="deck" aria-selected="false">מצגת</button>
-      <button role="tab" data-tab="users" aria-selected="false" hidden>משתמשים</button>
-      <button role="tab" data-tab="manage" aria-selected="false" hidden>ניהול</button>
+      <button role="tab" data-tab="deck" aria-selected="false">ארכיון מצגות</button>
+      <button role="tab" data-tab="sermons" aria-selected="false" hidden>דרשות</button>
+      <button role="tab" data-tab="meetings" aria-selected="false" hidden>אסיפות שבת</button>
+      <button role="tab" data-tab="duty" aria-selected="false" hidden>תורניות</button>
+      <button role="tab" data-tab="manage" aria-selected="false" hidden>לוגים</button>
+      <button role="tab" data-tab="admin" class="tab-admin" aria-selected="false" hidden>משתמשים</button>
+      <button role="tab" data-tab="usage" class="tab-admin" aria-selected="false" hidden>שימושים</button>
     </nav>
 
     <section id="next">
@@ -79,8 +83,14 @@
     <section id="team" hidden></section>
     <section id="songs" hidden></section>
     <section id="deck" hidden></section>
-    <section id="users" hidden></section>
+    <section id="sermons" class="adm" hidden></section>
+    <!-- dates + places, and the duty roster with its phones and reminders (../admin-duty.js, ../duty-roster.js) -->
+    <section id="meetings" class="adm" hidden><div id="adm-meetings" class="adm-box"></div></section>
+    <section id="duty" class="adm" hidden><div id="adm-roster" class="adm-box"></div><div id="adm-duty" class="adm-box"></div></section>
     <section id="manage" hidden></section>
+    <!-- admins only: entry requests and everyone with their roles (../users-admin.js); the charts, devices and views (../site-access.js) -->
+    <section id="admin" class="adm" hidden><div id="p-requests" hidden></div><div id="site-access" class="adm-box"></div></section>
+    <section id="usage" class="adm" hidden><div id="sa-report" class="sa-report"></div><div id="sa-views" class="adm-box"></div></section>
     <p id="status" class="status">טוען…</p>
   </main>
 
@@ -89,17 +99,23 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../schedule.js?v=43"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="live-sync.js?v=11"></script>
-  <script src="ws.js?v=71"></script>
+  <script src="live-sync.js?v=12"></script>
+  <script src="ws.js?v=72"></script>
   <script src="repairs.js?v=8"></script>
   <script src="chords.js?v=22"></script>
   <script src="songs.js?v=51"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="deck.js?v=13"></script>
-  <script src="setlist.js?v=61"></script>
-  <script src="lead.js?v=8"></script>
-  <script src="next-card.js?v=18"></script>
-  <script src="presentation.js?v=28"></script>
-  <script src="manage.js?v=1"></script>
+  <script src="setlist.js?v=62"></script>
+  <script src="lead.js?v=9"></script>
+  <script src="next-card.js?v=19"></script>
+  <script src="presentation.js?v=29"></script>
+  <script src="sermons.js?v=1"></script>
+  <script src="manage.js?v=2"></script>
+  <script src="../contacts.js?v=1"></script>
+  <script src="../site-access.js?v=13"></script>
+  <script src="../users-admin.js?v=1"></script>
+  <script src="../duty-roster.js?v=2"></script>
+  <script src="../admin-duty.js?v=14"></script>
 </body>
 </html>

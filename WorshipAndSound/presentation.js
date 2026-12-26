@@ -1,4 +1,4 @@
-// The "מצגת" tab: for each upcoming meeting — the songs in order, whether the sermon (the speaker's PDF) is in,
+// The "ארכיון מצגות" tab: the presentations of past meetings (a table), and for each upcoming meeting — the songs in order, whether the sermon (the speaker's PDF) is in,
 // and quick actions: a personal upload link for the speaker (sermon.html?t=<token>, sent on WhatsApp), upload from
 // here, take the sermon off, the PowerPoint, the projection screen. The screen (screen.js) pulls the sermon by itself.
 // Storage + RPCs: sermon.sql (Uriya runs it once). Until then the tab still shows the order, PowerPoint and screen.
@@ -66,7 +66,9 @@ const byLine = (row) => row?.updated_at ? `${row.updated_by ? `ע״י ${esc(whoN
 
 // the meeting's presentation (sermon, prayer requests, parasha, the Supper verse): every signed-in team member
 // (the database allows the same: is_allowed()); the songs of the session stay with the worship leader (setlist.js)
-const ptCanManage = () => typeof user !== "undefined" && !!user;
+// the sermon file: the worship team and the "דרשות" role. The songs, prayers and texts of the meeting: the worship team
+const ptCanManage = () => typeof user !== "undefined" && !!user && (isTeam || mayTab("sermons"));
+const ptCanEdit = () => typeof user !== "undefined" && !!user && isTeam;
 const ptDay = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
 const ptWhen = (ts) => new Date(ts).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -75,6 +77,7 @@ function ptRefresh() {
   // sections that were open (prayers, parasha) stay open after the redraw
   const open = new Set([...document.querySelectorAll("details[data-key][open]")].map((d) => d.dataset.key));
   if (state.tab === "deck") renderPresTab();
+  else if (state.tab === "sermons") renderSermons(); // sermons.js
   else if (state.tab === "next" && typeof renderNextTab === "function") renderNextTab();
   document.querySelectorAll("details[data-key]").forEach((d) => { if (open.has(d.dataset.key)) d.open = true; });
 }
@@ -83,11 +86,25 @@ function renderPresTab() {
   const el = $("deck");
   if (!PT.loaded) { el.innerHTML = `<p class="status">טוען…</p>`; ptLoad().then(() => state.tab === "deck" && renderPresTab()); return; }
   const meetings = upcomingMeetings(state.meetings).slice(0, 6);
-  if (!meetings.length) { el.innerHTML = `<p class="status">אין מפגשים קרובים בלוח</p>`; return; }
-  el.innerHTML = `
+  el.innerHTML = `${ptArchiveHtml()}
+    <h2 class="pt-h">האסיפות הקרובות</h2>
     <p class="hint pt-intro">המצגת של כל מפגש: השירים מהסשן, מצגת הדרשה שהדובר/ת מעלה בלינק אישי, ובקשות התפילה.</p>
     ${ptWarnings()}
-    <div class="pt-list">${meetings.map((m) => ptCard(m)).join("")}</div>`;
+    ${meetings.length ? `<div class="pt-list">${meetings.map((m) => ptCard(m)).join("")}</div>` : `<p class="status">אין מפגשים קרובים בלוח</p>`}`;
+}
+
+// past meetings that have songs or a speaker's file, newest first
+function ptArchiveHtml() {
+  const today = isoDate(new Date());
+  const dates = [...new Set([...setlist.items.map((i) => i.meeting_date), ...Object.values(PT.info).filter((i) => i.file_path).map((i) => i.meeting_date)])]
+    .filter((d) => d < today).sort().reverse();
+  const known = [...(state.meetings || []), ...(state.offSheet || [])], shown = PT.shown || 10;
+  const row = (iso) => { const m = known.find((x) => x.iso === iso), info = PT.info[iso], songs = itemsFor(iso).filter((i) => i.songs), day = iso.split("-").reverse().join("/");
+    return `<tr><td><b>${day}</b></td><td class="sr-wide">${esc(m ? meetingKind(m) : "אסיפה")}</td><td>${songs.length ? songs.map((i) => esc(listTitle(i.songs.title))).join(" · ") : `<span class="sr-none">אין שירים</span>`}</td>
+      <td>${info?.file_path ? srFile(info) : `<span class="sr-none">אין</span>`}</td>
+      <td class="sr-act"><div>${songs.length ? `<button class="link-btn" data-pt="pptx" data-iso="${iso}" aria-label="הורדת המצגת של ${day}">הורדת מצגת</button>` : ""}<button class="link-btn" data-pt="screen" data-iso="${iso}" aria-label="מסך הקרנה של ${day}">מסך הקרנה</button></div></td></tr>`; };
+  return `<div class="adm adm-one"><div class="adm-box"><h2>ארכיון מצגות</h2>${dates.length ? `<div class="duty-table"><table class="sr-table sr-old pt-old"><thead><tr><th>תאריך</th><th class="sr-wide">מפגש</th><th>שירים</th><th>מצגת דרשה</th><th>פעולות</th></tr></thead><tbody>${dates.slice(0, shown).map(row).join("")}</tbody></table></div>
+    ${dates.length > shown ? `<button class="link-btn" type="button" data-pt="older">מצגות קודמות</button>` : ""}` : `<p class="adm-hint">עוד אין מצגות של אסיפות שעברו.</p>`}</div></div>`;
 }
 
 function ptWarnings() {
@@ -107,10 +124,10 @@ function ptFreshen() {
 function ptCard(m, { next = false } = {}) {
   ptFreshen();
   const iso = m.iso, items = itemsFor(iso).filter((i) => i.songs);
-  const info = PT.info[iso], can = ptCanManage(iso);
+  const info = PT.info[iso], can = ptCanManage(iso), edit = ptCanEdit();
   const songs = next ? "" : items.length
     ? `<ol class="pt-songs">${items.map((i) => `<li>${quietItem(i.songs) ? "🍞 " : ""}${esc(listTitle(i.songs.title))}</li>`).join("")}</ol>`
-    : `<p class="pt-empty">אין עדיין שירים בסשן${can ? ` · <button class="link-btn" data-pt="session" data-iso="${iso}">פתיחת הסשן</button>` : ""}</p>`;
+    : `<p class="pt-empty">אין עדיין שירים בסשן${edit ? ` · <button class="link-btn" data-pt="session" data-iso="${iso}">פתיחת הסשן</button>` : ""}</p>`;
   const sermon = PT.missing ? "" : info?.file_name
     ? `<p class="pt-sermon ok">${/\.pptx$/i.test(info.file_path || info.file_name) ? "📽️" : "📄"} ${esc(info.file_name)} <small>· הועלה${info.uploaded_by ? ` ע״י ${esc(whoName(info.uploaded_by))}` : ""} ${ptWhen(info.uploaded_at)}</small></p>`
     : `<p class="pt-sermon missing">📽️ עוד לא הועלתה מצגת דרשה</p>`;
@@ -129,8 +146,8 @@ function ptCard(m, { next = false } = {}) {
       <button class="btn ghost" data-pt="pptx" data-iso="${iso}" ${items.length ? "" : "disabled"}>📽️ הורדת מצגת</button>
       <button class="btn ghost" data-pt="screen" data-iso="${iso}">🖥️ מסך הקרנה</button>
     </div>
-    ${ptPrayersHtml(iso, can, next)}
-    ${ptTextsHtml(iso, can, next)}
+    ${ptPrayersHtml(iso, edit, next)}
+    ${ptTextsHtml(iso, edit, next)}
   </article>`;
 }
 
@@ -530,6 +547,7 @@ document.addEventListener("click", async (e) => {
     navigator.clipboard?.writeText(url).then(() => toast("הלינק הועתק"), () => prompt("הלינק:", url));
     return;
   }
+  if (a === "older") { PT.shown = (PT.shown || 10) + 20; ptRefresh(); return; }
   if (a === "session") { openSetlist(iso); return; }
   if (a === "screen") { window.open("screen.html?d=" + iso, "_blank"); return; }
   if (a === "link") { if (PT.busy) return; PT.busy = true; try { await ptShowLink(iso); } finally { PT.busy = false; } return; }
