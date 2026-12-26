@@ -6,10 +6,13 @@
 const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["next", "האסיפה הקרובה"], ["duty", "תורניות"], ["meetings", "אסיפות שבת"], ["sermons", "דרשות"], ["logs", "לוגים"]];
 const EDIT_ROLES = ["next", "duty", "meetings", "sermons", "logs"]; // kept in duty_editors.roles
 const roleOf = (p) => (p.admin ? "admin" : ["team", ...EDIT_ROLES].filter((k) => p[k]).join(","));
-const roleLabel = (v) => ROLES.filter((r) => v.split(",").includes(r[0])).map((r) => r[1]).join(", ") || "אתר הקהילה בלבד";
+// any role brings "האסיפה הקרובה" with it (Uriya, 26.12): shown ticked, not stored; the database gives it by itself (has_role, site_members.sql)
+const withNext = (list) => (list.some((r) => r && r !== "next" && r !== "admin") ? [...new Set([...list, "next"])] : list);
+const autoNext = (list) => list.some((r) => r && r !== "next");
+const roleLabel = (v) => ROLES.filter((r) => withNext(v.split(",")).includes(r[0])).map((r) => r[1]).join(", ") || "אתר הקהילה בלבד";
 const rolePick = (cur, attr, who, open = false) => { const on = cur.split(","), adm = on.includes("admin");
   return `<details class="u-roles"${open ? " open" : ""}><summary aria-label="התפקידים של ${who}: ${roleLabel(cur)}">${roleLabel(cur)}</summary><span class="u-roles-list">${ROLES.map(([k, l]) =>
-    `<label><input type="checkbox" ${attr} value="${k}"${adm || on.includes(k) ? " checked" : ""}${adm && k !== "admin" ? " disabled" : ""}> ${l}</label>`).join("")}</span></details>`; };
+    `<label><input type="checkbox" ${attr} value="${k}"${adm || on.includes(k) || (k === "next" && autoNext(on)) ? " checked" : ""}${(adm && k !== "admin") || (k === "next" && autoNext(on)) ? " disabled" : ""}> ${l}</label>`).join("")}</span></details>`; };
 const ppl = { list: [], pending: [], declined: [], members: [], error: "", q: "" };
 
 async function loadPeople() {
@@ -65,7 +68,7 @@ function renderPeople() {
         <span class="u-req-act"><button class="btn" data-p-yes="${esc(m.email)}">אישור</button> <button class="link-btn" data-p-no="${esc(m.email)}">דחייה</button></span></li>`; }).join("")}</ul></div>` : "";
   el.innerHTML = `<h2>משתמשים</h2>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
-    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. התפקידים קובעים מה עוד פתוח: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>האסיפה הקרובה</b> = עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. הלשוניות "האסיפה הקרובה" ו"ארכיון מצגות" פתוחות לצפייה לכל מי שיש לו תפקיד כלשהו. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
+    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. התפקידים קובעים מה עוד פתוח: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>האסיפה הקרובה</b> = עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה. מי שיש לו/ה רק אותו רואה רק את הלשונית הזאת; כל תפקיד אחר כולל אותו אוטומטית. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. "ארכיון מצגות" פתוח לכל התפקידים האחרים. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
     <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
@@ -148,6 +151,8 @@ document.addEventListener("change", async (e) => {
     // the form of a new person: an admin has everything
     const box = t.closest(".u-roles"), all = [...box.querySelectorAll("input")];
     if (t.value === "admin") all.slice(1).forEach((i) => { i.checked = t.checked; i.disabled = t.checked; });
+    const nx = all.find((i) => i.value === "next"), others = all.some((i) => i !== nx && i.checked); // any other role ticks it by itself
+    if (t !== nx) { if (others || nx.disabled) nx.checked = others; nx.disabled = others; }
     box.querySelector("summary").textContent = roleLabel(all.filter((i) => i.checked && !i.disabled).map((i) => i.value).join(","));
   } else if (d.pName !== undefined) {
     const p = personOf(d.pName), name = t.value.replace(/\s+/g, " ").trim();

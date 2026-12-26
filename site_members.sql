@@ -301,7 +301,7 @@ end $$;
 create or replace function or_hasharon_worship.has_role(r text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select or_hasharon_worship.is_admin() or exists (select 1 from or_hasharon_worship.duty_editors
-    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')) and r = any(roles));
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')) and (r = any(roles) or (r = 'next' and cardinality(roles) > 0))); -- any role includes "האסיפה הקרובה"
 $$;
 create or replace function or_hasharon_worship.is_staff() returns boolean
 language sql stable security definer set search_path = '' as $$

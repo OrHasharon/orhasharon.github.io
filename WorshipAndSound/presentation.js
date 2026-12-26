@@ -69,8 +69,8 @@ const byLine = (row) => row?.updated_at ? `${row.updated_by ? `ע״י ${esc(whoN
 // the sermon file: the worship team and the "דרשות" role. The songs of the meeting: the worship team
 const ptCanManage = () => typeof user !== "undefined" && !!user && (isTeam || mayTab("sermons"));
 const ptCanEdit = () => typeof user !== "undefined" && !!user && isTeam;
-// prayer requests, the week's parasha and the Lord's Supper: the team and the "האסיפה הקרובה" role ("next"); the database checks the same (site_members.sql)
-const ptCanText = () => ptCanEdit() || (typeof user !== "undefined" && !!user && myRoles.includes("next"));
+// prayer requests, the week's parasha and the Lord's Supper: the team and whoever has any role (each one includes "האסיפה הקרובה", "next"); the database checks the same (site_members.sql)
+const ptCanText = () => ptCanEdit() || (typeof user !== "undefined" && !!user && myRoles.length > 0);
 const ptDay = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
 const ptWhen = (ts) => new Date(ts).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
