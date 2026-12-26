@@ -686,4 +686,5 @@ async function start() {
     $("status").textContent = "שגיאה בטעינת הנתונים, נסו לרענן";
   }
 }
-start();
+// only after every script of the page is in: the tabs live in files that load after this one (on a slow line start() ran before them and got stuck)
+document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
