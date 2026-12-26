@@ -400,8 +400,7 @@ create or replace function or_hasharon_worship.sermon_people() returns text[]
 language sql stable security definer set search_path = '' as $$
   select case when or_hasharon_worship.has_role('sermons') then coalesce((select array_agg(distinct n) from (
     select trim(coalesce(m.name, s.name, u.display_name, d.display_name)) n
-    from (select lower(email) mail from or_hasharon_worship.allowed_users where is_admin
-          union select lower(email) from or_hasharon_worship.duty_editors where 'sermons' = any(roles)) r
+    from (select lower(email) mail from or_hasharon_worship.duty_editors where 'sermons' = any(roles)) r
     left join or_hasharon_worship.allowed_users u on lower(u.email) = r.mail
     left join or_hasharon_worship.members m on m.id = u.member_id
     left join or_hasharon_worship.site_members s on lower(s.email) = r.mail

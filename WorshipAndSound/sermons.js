@@ -114,7 +114,7 @@ function srOptions() {
 }
 // "add people to the sermons" (admins, Uriya 26.12): the other users of the site; choosing one gives the "דרשות" role, and the person joins the list above
 function srAddOptions(words) {
-  const box = srPop.el.querySelector(".sr-opts"), list = ppl.list.filter((p) => p.name && !p.admin && !p.sermons && !GROUPS.includes(p.name)).sort((a, b) => a.name.localeCompare(b.name, "he"));
+  const box = srPop.el.querySelector(".sr-opts"), list = ppl.list.filter((p) => p.name && !p.sermons && !GROUPS.includes(p.name)).sort((a, b) => a.name.localeCompare(b.name, "he"));
   const hit = list.filter((p) => words.every((w) => srPlain(p.name).includes(w)));
   box.innerHTML = `<div class="sr-opt"><button type="button" class="sr-none" data-sr-back>→ חזרה לרשימה</button></div><p class="sr-cap">הוספת אנשים לדרשות</p>`
     + (srPop.wait ? `<p class="sr-none">טוען…</p>` : hit.map((p) => `<div class="sr-opt"><button type="button" data-sr-grant="${esc(p.email)}">${esc(p.name)}</button></div>`).join("")
@@ -128,11 +128,14 @@ async function srAddMode(on) {
   pop.wait = false;
   if (srPop === pop && pop.add) { srOptions(); srPlace(); }
 }
+// an admin is in the list only when added to it: the role is kept beside the admin rights, which don't change (setRole would replace them)
+const srAdminRole = (p) => () => p.editor ? sb.from("duty_editors").update({ roles: [...new Set([...(p.editor.roles || []), "sermons"])] }).eq("email", p.editor.email)
+  : sb.from("duty_editors").insert({ email: p.email, display_name: p.name || null, phone: p.phone || null, roles: ["sermons"] });
 async function srGrant(email) {
   const p = personOf(email), pop = srPop;
-  if (!p || !confirm(`להוסיף את ${p.name} לדרשות? זה נותן תפקיד "דרשות": אפשר לשבץ אותו/ה, וגם תיפתח לו/ה הלשונית הזאת באתר הניהול.`)) return;
+  if (!p || !confirm(`להוסיף את ${p.name} לדרשות?${p.admin ? "" : ` זה נותן תפקיד "דרשות": אפשר לשבץ אותו/ה, וגם תיפתח לו/ה הלשונית הזאת באתר הניהול.`}`)) return;
   pop.wait = true; srOptions();
-  if (await saveSteps(`${p.name} נוסף/ה לדרשות ✓`, ...setRole(p, [...roleOf(p).split(","), "sermons"].filter(Boolean).join(",")))) {
+  if (await saveSteps(`${p.name} נוסף/ה לדרשות ✓`, ...(p.admin ? [srAdminRole(p)] : setRole(p, [...roleOf(p).split(","), "sermons"].filter(Boolean).join(","))))) {
     const { data } = await sb.rpc("sermon_people");
     if (data) SR.people = data;
   }
