@@ -2,7 +2,7 @@
 // "ארכיון מצגות" and "האסיפה הקרובה" tabs, presentation.js), and below it the past sermons: the video on YouTube and the speaker's file, when there is one.
 const SR = { videos: null, series: [], people: [], q: "", shown: 12 };
 const srFileUrl = (info) => sb.storage.from("sermons").getPublicUrl(info.file_path).data.publicUrl;
-const srFile = (info) => `<a href="${esc(srFileUrl(info))}" target="_blank" rel="noopener">${/\.pptx$/i.test(info.file_path) ? "📽️" : "📄"} ${esc(info.file_name || "קובץ הדרשה")}</a>
+const srFile = (info) => `<a href="${esc(srFileUrl(info))}" target="_blank" rel="noopener">${/\.pptx$/i.test(info.file_path) ? "📽️" : "📄"} <bdi>${esc(info.file_name || "קובץ")}</bdi></a>
   <small>· הועלה${info.uploaded_by ? ` ע״י ${esc(whoName(info.uploaded_by))}` : ""}${info.uploaded_at ? ` ${ptWhen(info.uploaded_at)}` : ""}</small>`;
 
 async function srLoad() {
@@ -29,8 +29,8 @@ function srRow(m) {
 
 // past sermons, newest first: every video, plus a speaker's file of a meeting whose video isn't up (yet)
 function srPast() {
-  const today = isoDate(new Date()), withVideo = new Set(SR.videos.map((v) => v.date));
-  const files = Object.values(PT.info).filter((i) => i.file_path && i.meeting_date < today && !withVideo.has(i.meeting_date));
+  const withVideo = new Set(SR.videos.map((v) => v.date));
+  const files = Object.values(PT.info).filter((i) => i.file_path && ptPast(i.meeting_date) && !withVideo.has(i.meeting_date));
   return [...SR.videos.map((v) => ({ date: v.date || "", title: v.title, series: v.series || [], id: v.id, info: PT.info[v.date]?.file_path ? PT.info[v.date] : null })),
     ...files.map((i) => ({ date: i.meeting_date, title: "", series: [], id: null, info: i }))].sort((a, b) => b.date.localeCompare(a.date));
 }

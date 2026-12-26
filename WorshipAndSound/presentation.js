@@ -66,9 +66,11 @@ const byLine = (row) => row?.updated_at ? `${row.updated_by ? `ע״י ${esc(whoN
 
 // the meeting's presentation (sermon, prayer requests, parasha, the Supper verse): every signed-in team member
 // (the database allows the same: is_allowed()); the songs of the session stay with the worship leader (setlist.js)
-// the sermon file: the worship team and the "דרשות" role. The songs, prayers and texts of the meeting: the worship team
+// the sermon file: the worship team and the "דרשות" role. The songs of the meeting: the worship team
 const ptCanManage = () => typeof user !== "undefined" && !!user && (isTeam || mayTab("sermons"));
 const ptCanEdit = () => typeof user !== "undefined" && !!user && isTeam;
+// prayer requests, the week's parasha and the Lord's Supper: the team and the "האסיפה הקרובה" role ("next"); the database checks the same (site_members.sql)
+const ptCanText = () => ptCanEdit() || (typeof user !== "undefined" && !!user && myRoles.includes("next"));
 const ptDay = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
 const ptWhen = (ts) => new Date(ts).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -94,16 +96,22 @@ function renderPresTab() {
 }
 
 // past meetings that have songs or a speaker's file, newest first
-function ptArchiveHtml() {
+// a meeting moves to the archive as soon as it is over, not at midnight: in between it was in neither list and its files seemed lost (Uriya, 26.12)
+function ptPast(iso) {
   const today = isoDate(new Date());
-  const dates = [...new Set([...setlist.items.map((i) => i.meeting_date), ...Object.values(PT.info).filter((i) => i.file_path).map((i) => i.meeting_date)])]
-    .filter((d) => d < today).sort().reverse();
+  return iso < today || (iso === today && !upcomingMeetings(state.meetings || []).some((m) => m.iso === iso));
+}
+function ptArchiveHtml() {
+  const dates = [...new Set([...setlist.items.map((i) => i.meeting_date), ...Object.values(PT.info).filter((i) => i.file_path).map((i) => i.meeting_date),
+    ...PT.texts.filter((r) => r.parasha_file_path || r.parasha).map((r) => r.meeting_date)])]
+    .filter(ptPast).sort().reverse();
   const known = [...(state.meetings || []), ...(state.offSheet || [])], shown = PT.shown || 10;
-  const row = (iso) => { const m = known.find((x) => x.iso === iso), info = PT.info[iso], songs = itemsFor(iso).filter((i) => i.songs), day = iso.split("-").reverse().join("/");
-    return `<tr><td><b>${day}</b></td><td class="sr-wide">${esc(m ? meetingKind(m) : "אסיפה")}</td><td>${songs.length ? songs.map((i) => esc(listTitle(i.songs.title))).join(" · ") : `<span class="sr-none">אין שירים</span>`}</td>
-      <td>${info?.file_path ? srFile(info) : `<span class="sr-none">אין</span>`}</td>
+  const row = (iso) => { const m = known.find((x) => x.iso === iso), info = PT.info[iso], tx = textsRow(iso), songs = itemsFor(iso).filter((i) => i.songs), day = iso.split("-").reverse().join("/");
+    return `<tr><td><b>${day}</b></td><td class="sr-wide">${esc(m ? meetingKind(m) : "אסיפה")}</td><td data-l="שירים">${songs.length ? songs.map((i) => esc(listTitle(i.songs.title))).join(" · ") : `<span class="sr-none">אין שירים</span>`}</td>
+      <td data-l="דרשה">${info?.file_path ? srFile(info) : `<span class="sr-none">אין</span>`}</td>
+      <td data-l="פרשה">${tx?.parasha_file_path ? srFile({ file_path: tx.parasha_file_path, file_name: tx.parasha_file_name, uploaded_by: tx.parasha_file_by, uploaded_at: tx.parasha_file_at }) : tx?.parasha ? esc(tx.parasha) : `<span class="sr-none">אין</span>`}</td>
       <td class="sr-act"><div>${songs.length ? `<button class="link-btn" data-pt="pptx" data-iso="${iso}" aria-label="הורדת המצגת של ${day}">הורדת מצגת</button>` : ""}<button class="link-btn" data-pt="screen" data-iso="${iso}" aria-label="מסך הקרנה של ${day}">מסך הקרנה</button></div></td></tr>`; };
-  return `<div class="adm adm-one"><div class="adm-box"><h2>ארכיון מצגות</h2>${dates.length ? `<div class="duty-table"><table class="sr-table sr-old pt-old"><thead><tr><th>תאריך</th><th class="sr-wide">מפגש</th><th>שירים</th><th>מצגת דרשה</th><th>פעולות</th></tr></thead><tbody>${dates.slice(0, shown).map(row).join("")}</tbody></table></div>
+  return `<div class="adm adm-one"><div class="adm-box"><h2>ארכיון מצגות</h2>${dates.length ? `<div class="duty-table"><table class="sr-table sr-old pt-old"><thead><tr><th>תאריך</th><th class="sr-wide">מפגש</th><th>שירים</th><th>מצגת דרשה</th><th>פרשת השבוע</th><th>פעולות</th></tr></thead><tbody>${dates.slice(0, shown).map(row).join("")}</tbody></table></div>
     ${dates.length > shown ? `<button class="link-btn" type="button" data-pt="older">מצגות קודמות</button>` : ""}` : `<p class="adm-hint">עוד אין מצגות של אסיפות שעברו.</p>`}</div></div>`;
 }
 
@@ -124,7 +132,7 @@ function ptFreshen() {
 function ptCard(m, { next = false } = {}) {
   ptFreshen();
   const iso = m.iso, items = itemsFor(iso).filter((i) => i.songs);
-  const info = PT.info[iso], can = ptCanManage(iso), edit = ptCanEdit();
+  const info = PT.info[iso], can = ptCanManage(iso), edit = ptCanEdit(), text = ptCanText();
   const songs = next ? "" : items.length
     ? `<ol class="pt-songs">${items.map((i) => `<li>${quietItem(i.songs) ? "🍞 " : ""}${esc(listTitle(i.songs.title))}</li>`).join("")}</ol>`
     : `<p class="pt-empty">אין עדיין שירים בסשן${edit ? ` · <button class="link-btn" data-pt="session" data-iso="${iso}">פתיחת הסשן</button>` : ""}</p>`;
@@ -146,8 +154,8 @@ function ptCard(m, { next = false } = {}) {
       <button class="btn ghost" data-pt="pptx" data-iso="${iso}" ${items.length ? "" : "disabled"}>📽️ הורדת מצגת</button>
       <button class="btn ghost" data-pt="screen" data-iso="${iso}">🖥️ מסך הקרנה</button>
     </div>
-    ${ptPrayersHtml(iso, edit, next)}
-    ${ptTextsHtml(iso, edit, next)}
+    ${ptPrayersHtml(iso, text, next)}
+    ${ptTextsHtml(iso, text, next)}
   </article>`;
 }
 
