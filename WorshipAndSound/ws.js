@@ -469,12 +469,10 @@ let allowed = [];
 let isAdmin = false;
 let myMemberId = null; // the team member linked to the signed-in user (the "משתמשים" tab)
 let isTeam = false; // "צוות הלל וסאונד" (allowed_users): signs up, edits the team, the songs and the meeting's texts
-let myRoles = []; // duty_editors.roles: duty / meetings / sermons / logs
+let myRoles = []; // duty_editors.roles: next ("גישה לניהול") / duty / sermons / logs
 // which permission opens each tab (given in the "משתמשים" tab); a tab that isn't here is open to everyone who may enter
-const TAB_ROLE = { signup: "team", team: "team", songs: "team", sermons: "sermons", meetings: "meetings", duty: "duty", manage: "logs", admin: "admin", usage: "admin" };
-// "האסיפה הקרובה" alone ("next") is for people who otherwise have no place in the management site: that one tab and nothing else (Uriya, 26.12)
-const onlyNext = () => !isTeam && !myRoles.some((r) => r !== "next");
-const mayTab = (t) => isAdmin || (!TAB_ROLE[t] && !(t === "deck" && onlyNext())) || (TAB_ROLE[t] === "team" ? isTeam : myRoles.includes(TAB_ROLE[t]));
+const TAB_ROLE = { signup: "team", team: "team", songs: "team", sermons: "sermons", meetings: "admin", duty: "duty", manage: "logs", admin: "admin", usage: "admin" };
+const mayTab = (t) => isAdmin || !TAB_ROLE[t] || (TAB_ROLE[t] === "team" ? isTeam : myRoles.includes(TAB_ROLE[t]));
 
 // the people themselves (permissions, phones, names) are managed in the "משתמשים" tab: ../users-admin.js
 async function loadUsers() {

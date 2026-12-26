@@ -194,9 +194,9 @@ declare
 begin
   if tg_table_name = 'duty_editors' then
     nm := coalesce(nullif(trim(r ->> 'display_name'), ''), r ->> 'email');
-    select string_agg(case x when 'next' then 'האסיפה הקרובה' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into plus from
+    select string_agg(case x when 'next' then 'גישה לניהול' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into plus from
       (select jsonb_array_elements_text(coalesce(n -> 'roles', '[]')) x except select jsonb_array_elements_text(coalesce(o -> 'roles', '[]'))) q;
-    select string_agg(case x when 'next' then 'האסיפה הקרובה' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into minus from
+    select string_agg(case x when 'next' then 'גישה לניהול' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into minus from
       (select jsonb_array_elements_text(coalesce(o -> 'roles', '[]')) x except select jsonb_array_elements_text(coalesce(n -> 'roles', '[]'))) q;
     if plus is not null then perform or_hasharon_worship.log_add(null, 'users', 'add', null, nm || ': ' || plus); end if;
     if minus is not null then perform or_hasharon_worship.log_add(null, 'users', 'remove', null, nm || ': ' || minus); end if;
@@ -296,12 +296,12 @@ begin
 end $$;
 
 -- ---------- every tab of the management site has its permission (2026-12-26) ----------
--- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next / duty / meetings / sermons / logs; an admin has everything.
+-- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next ("גישה לניהול") / duty / sermons / logs; an admin has everything.
 -- "האסיפה הקרובה" and "ארכיון מצגות" are open to whoever has any of them, so those people read (never write) what the two tabs show.
 create or replace function or_hasharon_worship.has_role(r text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select or_hasharon_worship.is_admin() or exists (select 1 from or_hasharon_worship.duty_editors
-    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')) and (r = any(roles) or (r = 'next' and cardinality(roles) > 0))); -- any role includes "האסיפה הקרובה"
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')) and (r = any(roles) or (r = 'next' and cardinality(roles) > 0))); -- any role includes "גישה לניהול"
 $$;
 create or replace function or_hasharon_worship.is_staff() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -462,7 +462,7 @@ revoke all on function or_hasharon_worship.sermon_respond(uuid, boolean, text) f
 grant execute on function or_hasharon_worship.sermon_invite(uuid) to anon, authenticated;
 grant execute on function or_hasharon_worship.sermon_respond(uuid, boolean, text) to anon, authenticated;
 
--- ---------- the role "האסיפה הקרובה" ("next", 2026-12-26): writes the parasha, the Lord's Supper and the prayer requests ----------
+-- ---------- the check box "גישה לניהול" ("next", 2026-12-26): writes the parasha, the Lord's Supper and the prayer requests ----------
 -- The worship team keeps writing them too (its own policies stay as they are). No other table opens for writing.
 do $do$ declare t text; begin
   foreach t in array array['meeting_texts','prayer_requests'] loop
@@ -472,6 +472,9 @@ do $do$ declare t text; begin
     execute format('create policy "next role edits" on or_hasharon_worship.%I for update to authenticated using (or_hasharon_worship.has_role(''next'')) with check (or_hasharon_worship.has_role(''next''))', t);
   end loop;
 end $do$;
+
+-- the role "אסיפות שבת" was taken out (Uriya, 26.12): its tab is for the admins, and whoever had it keeps "גישה לניהול"
+update or_hasharon_worship.duty_editors set roles = (select array_agg(distinct case r when 'meetings' then 'next' else r end) from unnest(roles) r) where 'meetings' = any(roles);
 
 notify pgrst, 'reload schema';
 select status, count(*) from or_hasharon_worship.site_members group by 1;
