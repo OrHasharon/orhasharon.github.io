@@ -211,7 +211,6 @@ document.addEventListener("click", async (e) => {
   if (k === "speaker") {
     // every speaker is pending ⏳ until they confirm from the link, or until "לא צריך אישור"
     const ok = await srSave(iso, { speaker: v, status: "pending", invite_token: crypto.randomUUID(), invited_by: user?.email || null });
-    if (ok && !SR.people.includes(v)) SR.people.push(v);
     renderSermons();
     if (ok) await srNotify(iso, `${esc(v)} שובץ/ה, ממתין/ה לאישור ⏳`);
     return;
