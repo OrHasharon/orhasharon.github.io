@@ -3,16 +3,15 @@
 // Behind it, by e-mail: site_members (entry + requests, site_members.sql), allowed_users (management site, admins, the linked team
 // member) and duty_editors ("גישה לניהול", "תורניות", "דרשות", "לוגים"). Uses sb / esc / toast / user / state from ws.js, siteAcc from contacts.js.
 // the roles: a list with check boxes, any of them together. None = the community site only; an admin has everything
-const ROLES = [["admin", "מנהל/ת"], ["next", "גישה לניהול"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות"], ["sermons", "דרשות"], ["logs", "לוגים"]];
+const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות"], ["sermons", "דרשות"], ["logs", "לוגים"]];
 const EDIT_ROLES = ["next", "duty", "sermons", "logs"]; // kept in duty_editors.roles
 const roleOf = (p) => (p.admin ? "admin" : ["team", ...EDIT_ROLES].filter((k) => p[k]).join(","));
-// "גישה לניהול" ("next") = may enter the management site; any other role brings it along (Uriya, 26.12): shown ticked, not stored; the database gives it by itself (has_role, site_members.sql)
-const withNext = (list) => (list.some((r) => r && r !== "next" && r !== "admin") ? [...new Set([...list, "next"])] : list);
-const autoNext = (list) => list.some((r) => r && r !== "next");
-const roleLabel = (v) => ROLES.filter((r) => withNext(v.split(",")).includes(r[0])).map((r) => r[1]).join(", ") || "אתר הקהילה בלבד";
+// "גישה לניהול" ("next") = may enter the management site. A check box of its own in the table (Uriya, 26.12), not in the list of roles;
+// any role brings it along, and taking it off takes the roles off too. The database gives it with every role by itself (has_role, site_members.sql)
+const roleLabel = (v) => ROLES.filter((r) => v.split(",").includes(r[0])).map((r) => r[1]).join(", ") || (v ? "בלי תפקיד נוסף" : "אתר הקהילה בלבד");
 const rolePick = (cur, attr, who, open = false) => { const on = cur.split(","), adm = on.includes("admin");
   return `<details class="u-roles"${open ? " open" : ""}><summary aria-label="התפקידים של ${who}: ${roleLabel(cur)}">${roleLabel(cur)}</summary><span class="u-roles-list">${ROLES.map(([k, l]) =>
-    `<label><input type="checkbox" ${attr} value="${k}"${adm || on.includes(k) || (k === "next" && autoNext(on)) ? " checked" : ""}${(adm && k !== "admin") || (k === "next" && autoNext(on)) ? " disabled" : ""}> ${l}</label>`).join("")}</span></details>`; };
+    `<label><input type="checkbox" ${attr} value="${k}"${adm || on.includes(k) ? " checked" : ""}${adm && k !== "admin" ? " disabled" : ""}> ${l}</label>`).join("")}</span></details>`; };
 const ppl = { list: [], pending: [], declined: [], members: [], error: "", q: "" };
 
 async function loadPeople() {
@@ -53,6 +52,7 @@ function renderPeople() {
       <td data-l="שם"><input class="u-in" data-p-name="${em}" value="${esc(p.name)}" placeholder="שם" aria-label="שם"></td>
       <td data-l="מייל">${self ? `<span><bdi dir="ltr">${em}</bdi> (את/ה)</span>` : `<input class="u-in u-mail" type="email" dir="ltr" data-p-email="${em}" value="${em}" aria-label="המייל של ${who}">`}</td>
       <td data-l="טלפון"><input class="u-in u-phone" type="tel" dir="ltr" data-p-phone="${em}" value="${esc(fmtPhone(p.phone))}" placeholder="050-0000000" aria-label="הטלפון של ${who}"></td>
+      <td data-l="גישה לניהול" class="u-acc"><input type="checkbox" data-p-access="${em}"${roleOf(p) ? " checked" : ""}${p.admin ? " disabled" : ""} aria-label="גישה לניהול: ${who}"></td>
       <td data-l="תפקידים">${self ? roleLabel("admin") : rolePick(roleOf(p), `data-p-role="${em}"`, who, ppl.roleOpen === p.email)}</td>
       <td data-l="כניסה אחרונה">${p.admin ? `<span class="adm-hint">לא נרשם למנהלים</span>` : g ? `<div>${fmtWhen(g.last)}<details><summary>${isFlagged(g) ? "⚠ " : g.devices.size > 1 ? "✓ " : ""}${g.devices.size} ${g.devices.size === 1 ? "מכשיר" : "מכשירים"}</summary>${devList(g)}</details></div>` : "עוד לא נכנס/ה"}</td>
       <td data-l="נוסף ע״י">${p.addedBy ? `<bdi>${esc(personOf(p.addedBy.toLowerCase())?.name || p.addedBy)}</bdi>` : "—"}</td>
@@ -68,12 +68,13 @@ function renderPeople() {
         <span class="u-req-act"><button class="btn" data-p-yes="${esc(m.email)}">אישור</button> <button class="link-btn" data-p-no="${esc(m.email)}">דחייה</button></span></li>`; }).join("")}</ul></div>` : "";
   el.innerHTML = `<h2>משתמשים</h2>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
-    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. התפקידים קובעים מה עוד פתוח: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות"; כל תפקיד אחר כולל אותה אוטומטית. <b>תורניות</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
+    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
-    <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
+    <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
     <h3>הוספת משתמש/ת</h3>
     <form class="add-user" id="p-add"><input name="name" required placeholder="שם" aria-label="שם"><input name="email" type="email" required dir="ltr" placeholder="name@gmail.com" aria-label="מייל"><input name="phone" type="tel" required dir="ltr" placeholder="050-0000000" aria-label="טלפון">
+      <label class="u-acc-new"><input type="checkbox" name="role" value="next"> גישה לניהול</label>
       ${rolePick("", 'name="role"', "המשתמש/ת החדש/ה")}<button class="btn" type="submit">הוספה</button></form>
     ${ppl.declined.length ? `<h3>בקשות שנדחו</h3><ul class="adm-list">${ppl.declined.map((m) => `<li>${esc(m.name)} · <bdi dir="ltr">${esc(m.email)}</bdi> <button class="link-btn" data-p-yes="${esc(m.email)}">אישור בכל זאת</button> <button class="link-btn" data-p-forget="${esc(m.email)}">מחיקה</button></li>`).join("")}</ul>` : ""}
     <p><button class="link-btn" data-p-refresh>רענון</button></p>`;
@@ -136,9 +137,15 @@ function setRole(p, role) {
 
 document.addEventListener("change", async (e) => {
   const t = e.target, d = t.dataset || {};
-  if (d.pRole !== undefined) {
+  if (d.pAccess !== undefined) {
+    const p = personOf(d.pAccess), who = p.name || p.email, had = roleOf(p).split(",").filter((r) => r && r !== "next").join(",");
+    if (!t.checked && had && !confirm(`להסיר ל${who} את הגישה לניהול? יוסרו גם התפקידים: ${roleLabel(had)}.`)) { t.checked = true; return; }
+    t.disabled = true;
+    await saveSteps(`${who}: ${t.checked ? "יש גישה לניהול" : "אין גישה לניהול"}`, ...setRole(p, t.checked ? "next" : ""));
+    document.querySelector(`[data-p-access="${CSS.escape(p.email)}"]`)?.focus();
+  } else if (d.pRole !== undefined) {
     const p = personOf(d.pRole), was = roleOf(p), who = p.name || p.email, k = t.value;
-    const next = k === "admin" ? (t.checked ? "admin" : "team") : ["team", ...EDIT_ROLES].filter((r) => (r === k ? t.checked : p[r])).join(",");
+    const next = k === "admin" ? (t.checked ? "admin" : "team") : ["team", ...EDIT_ROLES].filter((r) => (r === k ? t.checked : p[r])).join(",") || "next"; // the last role taken off: the access itself stays
     const ask = next === "admin" ? `לתת ל${who} הרשאת ניהול מלאה?`
       : was === "admin" ? `להסיר מ${who} את הרשאת הניהול? התפקיד "צוות הלל וסאונד" נשאר.`
       : k === "team" && !t.checked ? `${who} לא יראה/תראה יותר את הלשוניות שיבוץ, הצוות ושירים. להמשיך?` : "";
@@ -149,11 +156,11 @@ document.addEventListener("change", async (e) => {
     document.querySelector(`[data-p-role="${CSS.escape(p.email)}"][value="${k}"]`)?.focus();
   } else if (t.name === "role" && t.closest("#p-add")) {
     // the form of a new person: an admin has everything
-    const box = t.closest(".u-roles"), all = [...box.querySelectorAll("input")];
+    const f = t.closest("#p-add"), acc = f.querySelector('.u-acc-new input'), box = f.querySelector(".u-roles"), all = [...box.querySelectorAll("input")];
     if (t.value === "admin") all.slice(1).forEach((i) => { i.checked = t.checked; i.disabled = t.checked; });
-    const nx = all.find((i) => i.value === "next"), others = all.some((i) => i !== nx && i.checked); // any other role ticks it by itself
-    if (t !== nx) { if (others || nx.disabled) nx.checked = others; nx.disabled = others; }
-    box.querySelector("summary").textContent = roleLabel(all.filter((i) => i.checked && !i.disabled).map((i) => i.value).join(","));
+    if (t === acc && !t.checked) all.forEach((i) => { i.checked = i.disabled = false; });
+    else if (all.some((i) => i.checked)) acc.checked = true; // a role brings the access along
+    box.querySelector("summary").textContent = roleLabel([acc, ...all].filter((i) => i.checked && !i.disabled).map((i) => i.value).join(","));
   } else if (d.pName !== undefined) {
     const p = personOf(d.pName), name = t.value.replace(/\s+/g, " ").trim();
     if (!name) { toast("צריך שם"); t.value = p.name; return; }
