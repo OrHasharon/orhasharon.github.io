@@ -296,7 +296,7 @@ begin
 end $$;
 
 -- ---------- every tab of the management site has its permission (2026-12-26) ----------
--- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next ("גישה לניהול") / duty / sermons / logs; an admin has everything.
+-- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next ("גישה לניהול") / duty / meetings / sermons / logs; an admin has everything.
 -- "האסיפה הקרובה" and "ארכיון מצגות" are open to whoever has any of them, so those people read (never write) what the two tabs show.
 create or replace function or_hasharon_worship.has_role(r text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -473,8 +473,6 @@ do $do$ declare t text; begin
   end loop;
 end $do$;
 
--- the role "אסיפות שבת" was taken out (Uriya, 26.12): its tab is for the admins, and whoever had it keeps "גישה לניהול"
-update or_hasharon_worship.duty_editors set roles = (select array_agg(distinct case r when 'meetings' then 'next' else r end) from unnest(roles) r) where 'meetings' = any(roles);
 
 notify pgrst, 'reload schema';
 select status, count(*) from or_hasharon_worship.site_members group by 1;

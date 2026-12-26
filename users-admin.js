@@ -1,10 +1,10 @@
 // The "משתמשים" tab of the management site (admins only): everyone, in one table — who may enter the community site and what each person may do on the management site.
 // (Until 2026-12-26 these were three lists: the phone entry list and "מנהלים" here, and the "משתמשים" tab of WorshipAndSound.)
 // Behind it, by e-mail: site_members (entry + requests, site_members.sql), allowed_users (management site, admins, the linked team
-// member) and duty_editors ("גישה לניהול", "תורניות", "דרשות", "לוגים"). Uses sb / esc / toast / user / state from ws.js, siteAcc from contacts.js.
+// member) and duty_editors ("גישה לניהול", "תורניות", "אסיפות שבת", "דרשות", "לוגים"). Uses sb / esc / toast / user / state from ws.js, siteAcc from contacts.js.
 // the roles: a list with check boxes, any of them together. None = the community site only; an admin has everything
-const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות"], ["sermons", "דרשות"], ["logs", "לוגים"]];
-const EDIT_ROLES = ["next", "duty", "sermons", "logs"]; // kept in duty_editors.roles
+const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות"], ["meetings", "אסיפות שבת"], ["sermons", "דרשות"], ["logs", "לוגים"]];
+const EDIT_ROLES = ["next", "duty", "meetings", "sermons", "logs"]; // kept in duty_editors.roles
 const roleOf = (p) => (p.admin ? "admin" : ["team", ...EDIT_ROLES].filter((k) => p[k]).join(","));
 // "גישה לניהול" ("next") = may enter the management site. A check box of its own in the table (Uriya, 26.12), not in the list of roles;
 // any role brings it along, and taking it off takes the roles off too. The database gives it with every role by itself (has_role, site_members.sql)
@@ -30,7 +30,7 @@ async function loadPeople() {
   ppl.declined = (me.data || []).filter((m) => m.status === "declined" && !by.has(m.email));
   ppl.list = [...by.values()].map((p) => {
     const link = ppl.members.find((m) => m.id === p.allowed?.member_id) || null, roles = p.editor?.roles || [];
-    return { ...p, link, admin: !!p.allowed?.is_admin, team: !!p.allowed, next: roles.includes("next"), duty: roles.includes("duty"), sermons: roles.includes("sermons"), logs: roles.includes("logs"),
+    return { ...p, link, admin: !!p.allowed?.is_admin, team: !!p.allowed, next: roles.includes("next"), duty: roles.includes("duty"), meetings: roles.includes("meetings"), sermons: roles.includes("sermons"), logs: roles.includes("logs"),
       name: (link?.name || p.member?.name || p.allowed?.display_name || p.editor?.display_name || "").trim(),
       phone: normPhone(p.allowed?.phone || p.member?.phone || p.editor?.phone),
       addedBy: p.allowed?.added_by || p.member?.decided_by || "" };
@@ -68,7 +68,7 @@ function renderPeople() {
         <span class="u-req-act"><button class="btn" data-p-yes="${esc(m.email)}">אישור</button> <button class="link-btn" data-p-no="${esc(m.email)}">דחייה</button></span></li>`; }).join("")}</ul></div>` : "";
   el.innerHTML = `<h2>משתמשים</h2>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
-    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
+    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
     <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
