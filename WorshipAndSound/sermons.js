@@ -104,7 +104,7 @@ function srOptions() {
   const { el, k, iso } = srPop, raw = el.querySelector("input").value.replace(/\s+/g, " ").trim(), words = srPlain(raw).split(" ").filter(Boolean), cur = srPlan(iso)[k];
   const all = k === "speaker" ? SR.people.filter((n) => !GROUPS.includes(n)).sort((a, b) => a.localeCompare(b, "he")) : SR.series.filter((s) => s.open).map((s) => s.name);
   const hit = all.filter((n) => words.every((w) => srPlain(n).includes(w))), exact = all.some((n) => srPlain(n) === srPlain(raw));
-  el.querySelector(".sr-opts").innerHTML = hit.map((n) => `<div class="sr-opt"><button type="button" data-sr-set="${esc(n)}"${n === cur ? ' aria-current="true"' : ""}>${esc(n)}</button>${k === "series" ? `<button type="button" class="sr-end" data-sr-end="${esc(n)}" aria-label="הסדרה ${esc(n)} הסתיימה">הסתיימה</button>` : ""}</div>`).join("")
+  el.querySelector(".sr-opts").innerHTML = hit.map((n) => `<div class="sr-opt"><button type="button" data-sr-set="${esc(n)}"${n === cur ? ' aria-current="true"' : ""}>${esc(n)}</button>${k === "series" ? `<button type="button" class="sr-end" data-sr-end="${esc(n)}" aria-label="הסרת הסדרה ${esc(n)} מהרשימה">הסרה מהרשימה</button>` : ""}</div>`).join("")
     + (k === "speaker" && !raw ? `<p class="hint">מופיע כאן מי שיש לו/ה תפקיד "דרשות". לדובר/ת אורח/ת: כותבים את השם למעלה.</p>` : "")
     + (raw && !exact ? `<div class="sr-opt"><button type="button" class="sr-new" data-sr-set="${esc(raw)}" data-new>➕ ${k === "speaker" ? "שם חדש" : "סדרה חדשה"}: ${esc(raw)}</button></div>` : "")
     + (!hit.length && !raw ? `<p class="sr-none">אין עדיין רשימה. כותבים שם למעלה.</p>` : "")
@@ -166,10 +166,10 @@ document.addEventListener("click", async (e) => {
   const end = e.target.closest("[data-sr-end]");
   if (end) {
     const name = end.dataset.srEnd;
-    if (!confirm(`הסדרה "${name}" הסתיימה? היא לא תוצע יותר ברשימה. אסיפות ששובצו אליה לא משתנות.`)) return;
+    if (!confirm(`להסיר את "${name}" מרשימת הסדרות? מתאים לסדרה שנגמרה. אסיפות שכבר שובצו אליה לא משתנות.`)) return;
     const { data, error } = await sb.from("sermon_series").update({ open: false }).eq("name", name).select();
     if (error || !data?.length) { toast("השמירה נכשלה", { error: true }); return; }
-    SR.series.find((x) => x.name === name).open = false; toast(`${name}: הסתיימה`);
+    SR.series.find((x) => x.name === name).open = false; toast(`${name}: הוסרה מהרשימה`);
     if (srPop) { srOptions(); srPlace(); } return;
   }
   const set = e.target.closest("[data-sr-set]");
