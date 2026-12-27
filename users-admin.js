@@ -3,17 +3,22 @@
 // Behind it, by e-mail: site_members (entry + requests, site_members.sql), allowed_users (management site, admins, the linked team
 // member) and duty_editors ("גישה לניהול", "תורניות", "אסיפות שבת", "דרשות", "לוגים"). Uses sb / esc / toast / user / state from ws.js, siteAcc from contacts.js.
 // the roles: a list with check boxes, any of them together. None = the community site only; an admin has everything
-const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות (עריכה)"], ["duty_view", "תורניות (צפיה)"], ["meetings", "אסיפות שבת (עריכה)"], ["meetings_view", "אסיפות שבת (צפיה)"], ["sermons_edit", "דרשות (עריכה)"], ["sermons", "דרשות (צפיה)"], ["logs", "לוגים"]];
-const EDIT_ROLES = ["next", "duty", "duty_view", "meetings", "meetings_view", "sermons_edit", "sermons", "logs"]; // kept in duty_editors.roles
-// three subjects come in two levels, (עריכה) or (צפיה): editing includes viewing, so a person has one of the two (Uriya, 27.12)
-const TWIN = { duty: "duty_view", duty_view: "duty", meetings: "meetings_view", meetings_view: "meetings", sermons_edit: "sermons", sermons: "sermons_edit" };
+// "אסיפות שבת (צפיה)" comes with the access itself ("next"): everyone who enters the management site sees it (Uriya, 27.12)
+// three of them are one role with a choice inside it, צפיה or עריכה (Uriya, 27.12): [the key for עריכה, name, the key for צפיה]
+const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות", "duty_view"], ["meetings", "אסיפות שבת", "next"], ["sermons_edit", "דרשות", "sermons"], ["logs", "לוגים"]];
+const EDIT_ROLES = ["next", "duty", "duty_view", "meetings", "sermons_edit", "sermons", "logs"]; // kept in duty_editors.roles
 const roleOf = (p) => (p.admin ? "admin" : ["team", ...EDIT_ROLES].filter((k) => p[k]).join(","));
 // "גישה לניהול" ("next") = may enter the management site. A check box of its own in the table (Uriya, 26.12), not in the list of roles;
 // any role brings it along, and taking it off takes the roles off too. The database gives it with every role by itself (has_role, site_members.sql)
-const roleLabel = (v) => ROLES.filter((r) => v.split(",").includes(r[0])).map((r) => r[1]).join(", ") || (v ? "בלי תפקיד נוסף" : "אתר הקהילה בלבד");
-const rolePick = (cur, attr, who, open = false) => { const on = cur.split(","), adm = on.includes("admin");
-  return `<details class="u-roles"${open ? " open" : ""}><summary aria-label="התפקידים של ${who}: ${roleLabel(cur)}">${roleLabel(cur)}</summary><span class="u-roles-list">${ROLES.map(([k, l]) =>
-    `<label><input type="checkbox" ${attr} value="${k}"${adm || on.includes(k) ? " checked" : ""}${adm && k !== "admin" ? " disabled" : ""}> ${l}</label>`).join("")}</span></details>`; };
+const roleLabel = (v) => { const on = v.split(","); return ROLES.map(([k, l, view]) => on.includes(k) ? l + (view ? " (עריכה)" : "") : (view === "next" ? v && !on.includes("admin") : view && on.includes(view)) ? `${l} (צפיה)` : "").filter(Boolean).join(", ") || "אתר הקהילה בלבד"; };
+// the choice of צפיה / עריכה is open also before the tick: choosing one ticks the role; a tick alone = צפיה
+const rolePick = (cur, attr, who, open = false) => { const on = cur.split(","), adm = on.includes("admin"), set = rolePick.n = (rolePick.n || 0) + 1;
+  return `<details class="u-roles"${open ? " open" : ""}><summary aria-label="התפקידים של ${who}: ${roleLabel(cur)}">${roleLabel(cur)}</summary><span class="u-roles-list">${ROLES.map(([k, l, view]) => {
+    const off = adm && k !== "admin" ? " disabled" : "", edit = adm || on.includes(k), any = edit || (view === "next" ? !!cur : !!view && on.includes(view));
+    const tick = `<label><input type="checkbox" ${attr} value="${view || k}"${view ? ` data-edit="${k}"` : ""}${any ? " checked" : ""}${off || (view === "next" && any ? ' disabled title="כלול בגישה לניהול"' : "")}> ${l}</label>`;
+    const level = (key, name, yes) => `<label><input type="radio" name="u-level-${set}-${k}" ${attr.startsWith("name") ? "data-new-level" : attr} value="${key}"${yes ? " checked" : ""}${off}><span>${name}</span></label>`;
+    return view ? `<span class="u-role-two">${tick}<span class="u-level" role="radiogroup" aria-label="${l}: צפיה או עריכה">${level(view, "צפיה", any && !edit)}${level(k, "עריכה", edit)}</span></span>` : tick;
+  }).join("")}</span></details>`; };
 const ppl = { list: [], pending: [], declined: [], members: [], error: "", q: "" };
 
 async function loadPeople() {
@@ -70,7 +75,7 @@ function renderPeople() {
         <span class="u-req-act"><button class="btn" data-p-yes="${esc(m.email)}">אישור</button> <button class="link-btn" data-p-no="${esc(m.email)}">דחייה</button></span></li>`; }).join("")}</ul></div>` : "";
   el.innerHTML = `<h2>משתמשים</h2>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
-    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. <b>(עריכה)</b> = רואים ומשנים, <b>(צפיה)</b> = רואים בלי לשנות. מי שמסומן בדרשות, בעריכה או בצפיה, מופיע ברשימת הדוברים. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
+    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה), "ארכיון מצגות" ו"אסיפות שבת" לצפיה. התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. בתורניות, באסיפות שבת ובדרשות בוחרים <b>צפיה</b> (רואים בלי לשנות) או <b>עריכה</b> (רואים ומשנים). מי שמסומן בדרשות, בצפיה או בעריכה, מופיע ברשימת הדוברים. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
     <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
@@ -147,7 +152,10 @@ document.addEventListener("change", async (e) => {
     document.querySelector(`[data-p-access="${CSS.escape(p.email)}"]`)?.focus();
   } else if (d.pRole !== undefined) {
     const p = personOf(d.pRole), was = roleOf(p), who = p.name || p.email, k = t.value;
-    const next = k === "admin" ? (t.checked ? "admin" : "team") : ["team", ...EDIT_ROLES].filter((r) => (r === k ? t.checked : p[r] && !(t.checked && r === TWIN[k]))).join(",") || "next"; // the last role taken off: the access itself stays
+    const row = ROLES.find((r) => r[2] && (r[0] === k || r[2] === k)); // a role with a choice inside: one of the two, never both
+    const on = new Set(["team", ...EDIT_ROLES].filter((r) => p[r] && (r === "next" || !row?.includes(r))));
+    if (t.checked) on.add(k); else on.delete(k);
+    const next = k === "admin" ? (t.checked ? "admin" : "team") : ["team", ...EDIT_ROLES].filter((r) => on.has(r)).join(",") || "next"; // the last role taken off: the access itself stays
     const ask = next === "admin" ? `לתת ל${who} הרשאת ניהול מלאה?`
       : was === "admin" ? `להסיר מ${who} את הרשאת הניהול? התפקיד "צוות הלל וסאונד" נשאר.`
       : k === "team" && !t.checked ? `${who} לא יראה/תראה יותר את הלשוניות שיבוץ, הצוות ושירים. להמשיך?` : "";
@@ -155,14 +163,20 @@ document.addEventListener("change", async (e) => {
     t.closest(".u-roles").querySelectorAll("input").forEach((i) => { i.disabled = true; });
     ppl.roleOpen = p.email; // the list stays open for the next tick
     await saveSteps(`${who}: ${roleLabel(next)}`, ...setRole(p, next));
-    document.querySelector(`[data-p-role="${CSS.escape(p.email)}"][value="${k}"]`)?.focus();
-  } else if (t.name === "role" && t.closest("#p-add")) {
+    document.querySelector(`[data-p-role="${CSS.escape(p.email)}"][type="${t.type}"][value="${k}"]`)?.focus();
+  } else if ((t.name === "role" || d.newLevel !== undefined) && t.closest("#p-add")) {
     // the form of a new person: an admin has everything
     const f = t.closest("#p-add"), acc = f.querySelector('.u-acc-new input'), box = f.querySelector(".u-roles"), all = [...box.querySelectorAll("input")];
-    if (t.value === "admin") all.slice(1).forEach((i) => { i.checked = t.checked; i.disabled = t.checked; });
-    if (t.checked && TWIN[t.value]) all.find((i) => i.value === TWIN[t.value]).checked = false;
+    const two = t.closest(".u-role-two");
+    if (two && two.contains(t)) { // the tick and the choice go together
+      const tick = two.querySelector("[type=checkbox]"), [see, edit] = two.querySelectorAll("[type=radio]");
+      if (t === tick) { see.checked = t.checked; edit.checked = false; } else tick.checked = true;
+    }
+    const meet = [...box.querySelectorAll(".u-role-two")].find((x) => x.querySelector('[value="meetings"]')), [mTick, mSee, mEdit] = meet.querySelectorAll("input");
+    if (t.value === "admin") all.slice(1).forEach((i) => { i.checked = t.checked && !(i.type === "radio" && ROLES.some((r) => r[2] === i.value)); i.disabled = t.checked; });
     if (t === acc && !t.checked) all.forEach((i) => { i.checked = i.disabled = false; });
     else if (all.some((i) => i.checked)) acc.checked = true; // a role brings the access along
+    if (!all[0].checked) { mTick.checked = mTick.disabled = acc.checked; mSee.checked = acc.checked && !mEdit.checked; } // the access brings "אסיפות שבת (צפיה)"
     box.querySelector("summary").textContent = roleLabel([acc, ...all].filter((i) => i.checked && !i.disabled).map((i) => i.value).join(","));
   } else if (d.pName !== undefined) {
     const p = personOf(d.pName), name = t.value.replace(/\s+/g, " ").trim();

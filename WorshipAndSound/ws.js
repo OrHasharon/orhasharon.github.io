@@ -469,11 +469,12 @@ let allowed = [];
 let isAdmin = false;
 let myMemberId = null; // the team member linked to the signed-in user (the "משתמשים" tab)
 let isTeam = false; // "צוות הלל וסאונד" (allowed_users): signs up, edits the team, the songs and the meeting's texts
-let myRoles = []; // duty_editors.roles: next ("גישה לניהול") / duty, duty_view / meetings, meetings_view / sermons_edit, sermons (= view) / logs
+let myRoles = []; // duty_editors.roles: next ("גישה לניהול") / duty, duty_view / meetings / sermons_edit, sermons (= view) / logs
 // which permission opens each tab (given in the "משתמשים" tab); a tab that isn't here is open to everyone who may enter
-const TAB_ROLE = { signup: "team", team: "team", songs: "team", sermons: "sermons", meetings: "meetings", duty: "duty", manage: "logs", admin: "admin", usage: "admin" };
+const TAB_ROLE = { signup: "team", team: "team", songs: "team", sermons: "sermons", duty: "duty", manage: "logs", admin: "admin", usage: "admin" };
+// "אסיפות שבת" is open to everyone who may enter, to read; the role "meetings" changes it (Uriya, 27.12)
 // "(עריכה)" changes the tab, "(צפיה)" only reads it (Uriya, 27.12); the database checks the same
-const VIEW_ROLE = { duty: "duty_view", meetings: "meetings_view", sermons: "sermons" };
+const VIEW_ROLE = { duty: "duty_view", sermons: "sermons" };
 const mayEdit = (t) => isAdmin || myRoles.includes(t === "sermons" ? "sermons_edit" : t);
 const maySermons = () => mayEdit("sermons");
 const mayTab = (t) => (VIEW_ROLE[t] && (mayEdit(t) || myRoles.includes(VIEW_ROLE[t]))) || isAdmin || !TAB_ROLE[t] || (TAB_ROLE[t] === "team" ? isTeam : myRoles.includes(TAB_ROLE[t]));

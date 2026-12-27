@@ -227,7 +227,7 @@ const dateField = (iso, attr) => `<span class="meet-date" role="button" tabindex
 
 function drawMeetings() {
   const el = $("adm-meetings");
-  if (!mayEdit("meetings")) { // "אסיפות שבת (צפיה)"
+  if (!mayEdit("meetings")) { // "אסיפות שבת (צפיה)": everyone with "גישה לניהול"
     el.innerHTML = `<h2>אסיפות שבת</h2><p class="adm-hint">האסיפות הקרובות. לצפיה בלבד: משנה אותן מי שיש לו/ה "אסיפות שבת (עריכה)".</p>
       ${meetAdm.list.length ? `<div class="duty-table"><table><thead><tr><th>תאריך</th><th>יום</th><th>מפגש</th><th>מיקום</th><th>תורנות</th></tr></thead><tbody>${meetAdm.list.map((m) =>
         `<tr><td>${dmy(m.iso)}</td><td>${esc(m.day)}</td><td>${esc(meetingKind(m))}</td><td>${esc(m.place || "")}</td><td class="adm-hint">${esc(m.duty || "טרם שובץ")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}`;
