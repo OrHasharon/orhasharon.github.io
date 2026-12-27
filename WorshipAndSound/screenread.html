@@ -83,6 +83,15 @@
     .pptx-slot { position: absolute; inset: 0; overflow: hidden; direction: ltr; }
     .pptx-slot .pptx-preview-wrapper { overflow: hidden !important; background: #000 !important; }
     .pptx-slot [class*="pptx-preview-wrapper-next"], .pptx-slot [class*="pptx-preview-wrapper-pre"], .pptx-slot [class*="pagination"] { display: none !important; }
+    /* a PowerPoint deck with its animations (pptx-live.js) */
+    .pptx-live { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .25s ease; background: #000; }
+    .pptx-live.on { opacity: 1; }
+    .stage.blank .pptx-live { opacity: 0; }
+    .pptx-live-doc { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+    .pptx-live-doc.on { visibility: visible; }
+    .pptx-live .pptxv { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+    .pptx-live .pptxv-present-toolbar-wrap, .pptx-live .pptxv-presentation-touch-controls { display: none !important; }
+    .pptx-live .pptxv-para span[style*="vertical-align: super"], .pptx-live .pptxv-para span[style*="vertical-align: sub"] { line-height: 0; }
     /* "שקופיות השבוע" — the week's words, typed on this computer */
     .week-dialog { border: 0; border-radius: 14px; padding: 0; background: #1b1c22; color: #fff; width: min(720px, 94vw); max-height: 92vh; }
     .week-dialog::backdrop { background: rgba(0,0,0,.6); }
@@ -158,6 +167,7 @@
   <script src="chords.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="deck.js?v=13"></script>
-  <script src="screen.js?v=34"></script>
+  <script src="pptx-live.js?v=1"></script>
+  <script src="screen.js?v=35"></script>
 </body>
 </html>

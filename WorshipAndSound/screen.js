@@ -21,9 +21,11 @@ const S = {
   deck: null, deckSlides: [], pos: 0, meetings: [], groupLines: null, meetLines: [],
   sermon: [], // the preacher's PDF, one picture per page (kept on this computer, IndexedDB)
   parashaDeck: [], parashaPath: "", // the week's parasha uploaded in the site as a PowerPoint / PDF (meeting_texts)
+  anim: true, // PowerPoint decks with their animations (pptx-live.js); off = still slides, as before
+  step: null, // the click inside an animated slide to show next: null = from the start, "end" = all of it, n = after n clicks
   week: {},   // this week's words: opening verse, parasha + reading, prayer requests (this computer only)
 };
-try { S.bg = localStorage.getItem("ws-screen-bg") || "tpl"; S.size = Number(localStorage.getItem("ws-screen-size")) || 1; } catch {}
+try { S.bg = localStorage.getItem("ws-screen-bg") || "tpl"; S.size = Number(localStorage.getItem("ws-screen-size")) || 1; S.anim = localStorage.getItem("ws-screen-anim") !== "0"; } catch {}
 
 // ---------- control & viewers ----------
 // screen.html controls; screenread.html (window.SCREEN_READONLY) only watches: no keys, no clicks, no toolbar — it shows
@@ -32,7 +34,7 @@ const READONLY = !!window.SCREEN_READONLY;
 // a slide's identity, the same on every computer that loaded the same meeting (the position alone could differ)
 const slideSig = (d) => d ? [d.key, d.song?.id ?? "", d.page ?? "", d.doc ?? "", (d.lines || []).join("|").slice(0, 60), d.ref ?? ""].join("~") : "";
 function viewState() {
-  return { bg: S.bg, mode: S.mode, pos: S.pos, sig: slideSig(S.deckSlides[S.pos]), idx: S.idx, slide: S.slide, songId: S.songs[S.idx]?.id ?? null, size: S.size, ts: Date.now() };
+  return { bg: S.bg, mode: S.mode, pos: S.pos, sig: slideSig(S.deckSlides[S.pos]), idx: S.idx, slide: S.slide, songId: S.songs[S.idx]?.id ?? null, size: S.size, anim: S.anim, step: PptxLive.step(), ts: Date.now() };
 }
 function sendView() {
   if (READONLY || !S.viewCh || !S.viewOnline) return;
@@ -40,7 +42,9 @@ function sendView() {
 }
 function applyView(v) {
   if (!READONLY || !v || !(v.ts > (S.viewTs || 0))) return;
+  const news = v !== S.lastView; // the same message put on again (reapplyView) must not replay a click
   S.viewTs = v.ts; S.lastView = v;
+  if (v.anim !== undefined) S.anim = v.anim;
   if (v.bg && v.bg !== S.bg) S.bg = v.bg;
   if (v.size) S.size = v.size;
   S.mode = v.mode || "lyrics";
@@ -50,6 +54,7 @@ function applyView(v) {
     let k = -1;
     S.deckSlides.forEach((d, i) => { if (slideSig(d) === v.sig && (k < 0 || Math.abs(i - v.pos) < Math.abs(k - v.pos))) k = i; });
     if (k < 0) k = Math.max(0, Math.min(v.pos || 0, S.deckSlides.length - 1));
+    if (news || k !== S.pos) S.step = v.step ?? null;
     S.pos = k;
   } else {
     const j = S.songs.findIndex((s) => s.id === v.songId);
@@ -415,12 +420,17 @@ function show() {
     const entry = S.deckSlides[S.pos];
     const cur = entry?.song;
     if (cur) { const k = S.songs.findIndex((x) => x.id === cur.id); if (k >= 0) S.idx = k; }
+    // a PowerPoint slide with its animations has a layer of its own above the slide, never rebuilt while it is showing
+    const step = S.step; S.step = null;
+    if (entry?.key === "pptx" && S.anim && PptxLive.show(entry.doc || "sermon", entry.page, step)) { el.classList.add("out"); sendView(); renderOps(); return; }
+    PptxLive.hide();
     el.classList.add("out");
     sendView();
-    setTimeout(() => { el.classList.remove("title"); el.style.removeProperty("--size"); el.innerHTML = entry ? tplHtml(entry) : ""; fitTpl(); document.fonts?.ready.then(fitTpl); setTimeout(fitTpl, 700); /* again once the fonts have loaded: a late font makes the text bigger */ if (entry?.key === "pptx") renderPptxSlide(entry.page, entry.doc || "sermon"); el.classList.remove("out"); }, el.innerHTML ? 180 : 0);
+    setTimeout(() => { if (S.deckSlides[S.pos] !== entry) return; el.classList.remove("title"); el.style.removeProperty("--size"); el.innerHTML = entry ? tplHtml(entry) : ""; fitTpl(); document.fonts?.ready.then(fitTpl); setTimeout(fitTpl, 700); /* again once the fonts have loaded: a late font makes the text bigger */ if (entry?.key === "pptx") renderPptxSlide(entry.page, entry.doc || "sermon"); el.classList.remove("out"); }, el.innerHTML ? 180 : 0);
     renderOps();
     return;
   }
+  PptxLive.hide(S.mode === "logo"); // the logo is a pause: the slide comes back where it was
   sendView();
   const song = S.songs[S.idx], sl = S.slides[S.slide];
   const quiet = S.mode === "lyrics" && sl?.quiet;
@@ -467,7 +477,11 @@ function fit() {
 // ---------- clicker ----------
 function next() {
   if (S.mode !== "lyrics") { S.mode = "lyrics"; return show(); }
-  if (tplMode()) { if (S.pos < S.deckSlides.length - 1) { S.pos++; show(); } return; } // the presentation: free, like PowerPoint
+  if (tplMode()) { // the presentation: free, like PowerPoint; the animations of a slide first, then the next slide
+    if (PptxLive.click()) return sendView();
+    if (S.pos < S.deckSlides.length - 1) { S.pos++; show(); }
+    return;
+  }
   if (S.slide < S.slides.length - 1) S.slide++;
   else if (!S.leaderHere && S.idx < S.songs.length - 1) { S.idx++; S.slide = 0; build(); }
   else return; // the leader changes songs
@@ -475,12 +489,21 @@ function next() {
 }
 function prev() {
   if (S.mode !== "lyrics") { S.mode = "lyrics"; return show(); }
-  if (tplMode()) { if (S.pos > 0) { S.pos--; show(); } return; }
+  if (tplMode()) {
+    if (PptxLive.back()) return sendView();
+    if (S.pos > 0) { S.pos--; S.step = "end"; show(); }
+    return;
+  }
   if (S.slide > 0) S.slide--;
   else if (!S.leaderHere && S.idx > 0) { S.idx--; build(); S.slide = S.slides.length - 1; }
   else return;
   show();
 }
+// an animation that starts by itself moves the slide on without a click: tell the viewers
+let sentStep = null;
+setInterval(() => { const k = PptxLive.step(); if (k !== sentStep) { sentStep = k; if (k !== null) sendView(); } }, 400);
+// "הנפשות" off: the PowerPoint decks go back to still slides at once
+function setAnim(on) { S.anim = on; try { localStorage.setItem("ws-screen-anim", on ? "1" : "0"); } catch {} show(); }
 function setMode(m) { S.mode = S.mode === m ? "lyrics" : m; show(); }
 function setBg(b) {
   const wasTpl = tplMode();
@@ -549,7 +572,8 @@ async function pdfToPages(buf) {
   }
   return pages;
 }
-// a PowerPoint sermon: drawn slide by slide by pptx-preview (no animations here; the downloaded deck has them).
+// a PowerPoint sermon, still: drawn slide by slide by pptx-preview. With its animations: pptx-live.js (this one is what
+// shows until that is ready, when it fails, and when "הנפשות" is off).
 // S.sermon gets one "pptx" mark per slide; tplHtml leaves a slot that renderPptxSlide fills.
 const PPTX_JS = "https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js";
 const isPptxName = (n) => /\.pptx$/i.test(n || "");
@@ -575,8 +599,14 @@ async function pptxToPages(buf, doc = "sermon") {
   const P = pptOf(doc);
   try { P.pv?.destroy(); } catch {}
   P.buf = buf.slice(0); P.pv = null;
-  const pv = await pptxPreviewer(1280, 720, doc);
-  return Array.from({ length: pv.slideCount }, () => "pptx");
+  // the same deck with its animations, read next to the still one; the screen moves to it when it is ready
+  const live = PptxLive.open(doc, P.buf.slice(0));
+  live.then((ok) => { const e = S.deckSlides[S.pos]; if (ok) renderOps(); if (ok && e?.key === "pptx" && (e.doc || "sermon") === doc) { if (READONLY && S.lastView) S.step = S.lastView.step ?? null; show(); } });
+  let n = 0;
+  try { n = (await pptxPreviewer(1280, 720, doc)).slideCount; } catch (err) { console.error(err); }
+  if (!n && await live) n = PptxLive.count(doc); // a deck only the animated one can read
+  if (!n) throw new Error("pptx: no slides");
+  return Array.from({ length: n }, () => "pptx");
 }
 async function renderPptxSlide(page, doc = "sermon") {
   const slot = document.querySelector("#slide .pptx-slot");
@@ -619,6 +649,7 @@ async function restoreSermon() {
 }
 async function clearSermon() {
   S.sermon = []; S.sermonName = ""; S.sermonSrc = "";
+  PptxLive.close("sermon");
   // remember which upload was taken off, so the same file isn't pulled back in 2 minutes (a newer upload still is)
   try { await idbDo("readwrite", (st) => st.put({ cleared: true, uploaded_at: S.sermonRemoteAt || null }, sermonKey())); } catch {}
   buildDeck(); show();
@@ -722,6 +753,7 @@ function renderOps() {
     <button data-op="week" title="פסוק, פרשה, בקשות תפילה">✏️ שקופיות השבוע</button>
     <button data-op="sermon" title="PowerPoint או PDF">📽️ ${S.sermon.length ? `דרשה (${S.sermon.length})${S.sermonSrc === "remote" ? " · מהדובר/ת" : ""}` : "טעינת דרשה"}</button>
     ${S.sermon.length ? `<button data-op="nosermon" title="הסרת הדרשה">✕</button>` : ""}
+    ${S.deckSlides.some((d) => d.key === "pptx") ? `<button data-op="anim" class="${S.anim ? "on" : ""}" aria-pressed="${S.anim}" title="ההנפשות של PowerPoint; כבוי = שקופיות עומדות">✨ הנפשות</button>` : ""}
     <button data-op="fs" title="F">⛶ מסך מלא</button>
     <i class="brk"></i><button class="ops-more m" data-op="more" aria-expanded="${ops.classList.contains("open")}">${ops.classList.contains("open") ? "✕ סגירה" : "⚙ עוד"}</button>`; // (phone only)
 }
@@ -736,6 +768,7 @@ document.getElementById("ops").addEventListener("click", (e) => {
   else if (op === "blank" || op === "logo" || op === "nobg") setMode(op);
   else if (op === "smaller") setSize(-0.08); else if (op === "bigger") setSize(0.08);
   else if (op === "fs") fullscreen();
+  else if (op === "anim") setAnim(!S.anim);
   else if (op === "sermon") pickSermon();
   else if (op === "week") weekEditor();
   else if (op === "nosermon") { if (confirm("להסיר את הדרשה מהמסך?")) clearSermon(); }
