@@ -72,6 +72,49 @@ function joinView() {
     if (S.viewOnline) { if (READONLY) S.viewCh.send({ type: "broadcast", event: "need", payload: {} }); else sendView(); }
   });
 }
+// ---------- turning the slides from a phone: the permission "שקופיות" (slides.sql) ----------
+// A signed-in person who has it gets "הקודם" / "הבא" on screenread.html. They go to the projecting computer over a
+// private channel: anyone may listen, only this permission may send, and the database checks it, not this page.
+const turn = { on: false, may: false, wait: null, seen: new Set() };
+async function joinTurn() {
+  if (READONLY) {
+    try {
+      const { data: ses } = await sb.auth.getSession();
+      if (!ses?.session) return;
+      const [{ data: adm }, { data: roles }] = await Promise.all([sb.rpc("is_admin"), sb.rpc("my_editor_roles")]);
+      turn.may = !!adm || (roles || []).includes("slides");
+    } catch {}
+    if (!turn.may) return;
+    renderTurn();
+    S.viewCh.on("broadcast", { event: "turned" }, () => { clearTimeout(turn.wait); turn.wait = null; });
+  }
+  try { await sb.realtime.setAuth(); } catch {}
+  turn.ch = sb.channel("ws-slides-" + S.code, { config: { private: true, broadcast: { self: false } } });
+  if (!READONLY) turn.ch.on("broadcast", { event: "turn" }, ({ payload: p }) => {
+    if (!p?.id || turn.seen.has(p.id)) return;
+    turn.seen.add(p.id);
+    if (p.op === "next") next(); else if (p.op === "prev") prev(); else return;
+    S.viewCh?.send({ type: "broadcast", event: "turned", payload: { id: p.id } });
+  });
+  turn.ch.subscribe((status) => { turn.on = status === "SUBSCRIBED"; if (READONLY) renderTurn(); });
+}
+function sendTurn(op) {
+  if (!turn.may) return;
+  if (!turn.on) return flash("אין חיבור כרגע. מנסים שוב…");
+  turn.ch.send({ type: "broadcast", event: "turn", payload: { op, id: crypto.randomUUID() } });
+  if (!turn.wait) turn.wait = setTimeout(() => { turn.wait = null; flash("מסך ההקרנה לא מגיב. צריך לוודא שהוא פתוח על האסיפה הזאת"); }, 3000);
+}
+function renderTurn() {
+  let bar = document.getElementById("turn");
+  if (!bar) {
+    bar = document.createElement("div"); bar.id = "turn"; bar.className = "turn"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "העברת שקופיות");
+    bar.innerHTML = `<button data-turn="prev"><span aria-hidden="true">→</span> הקודם</button><button data-turn="next">הבא <span aria-hidden="true">←</span></button>`;
+    bar.addEventListener("click", (e) => { const b = e.target.closest("[data-turn]"); if (b) sendTurn(b.dataset.turn); });
+    document.body.append(bar); document.body.classList.add("turns");
+  }
+  bar.classList.toggle("off", !turn.on);
+}
+
 // a viewer that loaded its data after the last message: put it where the controller is
 const reapplyView = () => { if (READONLY && S.lastView) { const v = S.lastView; S.viewTs = 0; applyView(v); } };
 
@@ -522,7 +565,12 @@ function setSize(d) { S.size = Math.min(1.6, Math.max(0.6, +(S.size + d).toFixed
 function fullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 
 document.addEventListener("keydown", (e) => {
-  if (READONLY) { if (e.key === "f" || e.key === "F" || e.key === "כ") fullscreen(); return; } // a viewer only goes full screen
+  if (READONLY) { // a viewer only goes full screen; with "שקופיות" the keys (and a clicker) turn the slides too
+    if (e.key === "f" || e.key === "F" || e.key === "כ") fullscreen();
+    else if (turn.may && ["PageDown", "ArrowDown", "ArrowRight"].includes(e.key)) { e.preventDefault(); sendTurn("next"); }
+    else if (turn.may && ["PageUp", "ArrowUp", "ArrowLeft"].includes(e.key)) { e.preventDefault(); sendTurn("prev"); }
+    return;
+  }
   if (e.target.closest?.("select, input, textarea, dialog")) return;
   const k = e.key;
   if (k === "F5") { e.preventDefault(); S.mode = "lyrics"; show(); return; }
@@ -891,7 +939,7 @@ window.addEventListener("resize", () => (tplMode() ? show() : fit()));
   buildDeck(); show();
   if (await pickMeeting()) {
     try { const v = sessionStorage.getItem("ws-screen-pos-" + S.date); if (v !== null) S.wantPos = Number(v); } catch {}
-    loadWeek(); buildDeck(); show(); join(); joinView(); preload(); restoreSermon().then(remoteSermon); loadTail().then(() => tplMode() && show()); loadDbPrayers(); loadDbTexts(); preloadStatic(); }
+    loadWeek(); buildDeck(); show(); join(); joinView(); joinTurn(); preload(); restoreSermon().then(remoteSermon); loadTail().then(() => tplMode() && show()); loadDbPrayers(); loadDbTexts(); preloadStatic(); }
   wakeOn(); show(); if (!READONLY) wakeOps();
   if (READONLY) setInterval(reapplyView, 3000); // data that arrives later (sermon, texts, set) can shift the deck
 })();

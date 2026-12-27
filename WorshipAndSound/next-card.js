@@ -74,12 +74,14 @@ function nextMeetingCard(mt) {
     </div>`;
   // empty set: one clear way forward instead of three greyed-out buttons
   const mine = typeof user !== "undefined" && user && canEditSetlist(iso);
+  const turn = typeof maySlides === "function" && maySlides() ? `<button class="btn ghost nc-wide" data-nc="turn" data-date="${iso}">🖥️ העברת שקופיות</button>` : "";
   const actions = songs === null ? "" : !has ? `
     <div class="nc-actions">
       ${mine
         ? `<button class="btn nc-wide" data-nc="lead" data-date="${iso}">➕ בחירת שירים לסט</button>`
         : `<button class="btn ghost nc-wide" data-nc="session" data-date="${iso}">🎵 סשן הלל</button>`}
       <p class="nc-muted nc-wide nc-hint">${mine ? "את/ה מוביל/ה את האסיפה הזו. " : "מוביל/ת ההלל עוד לא בחר/ה שירים. "}כשיהיו שירים יופיעו כאן שידור בלייב, מצגת ו-PDF.</p>
+      ${turn}
     </div>` : `
     <div class="nc-actions">
       ${isTeam ? `<button class="btn nc-live" data-nc="live" data-date="${iso}">▶ שידור בלייב</button>` : ""}
@@ -95,6 +97,7 @@ function nextMeetingCard(mt) {
       </details>
       ${typeof LIVE_SYNC_ON !== "undefined" && LIVE_SYNC_ON && (isAdmin || mine)
         ? `<button class="btn ghost nc-wide" data-nc="team" data-date="${iso}">📣 לינק לסט החי לצוות</button>` : ""}
+      ${turn}
     </div>`;
 
   const nBand = band.length, nSongs = has ? songs.length : 0;
@@ -139,6 +142,7 @@ document.addEventListener("click", async (e) => {
   if (act === "team") { showTeamLinkDialog(iso); return; }
   if (act === "pdf") { printSongs(iso); return; }
   if (act === "screen") { window.open("screen.html", "_blank"); return; }
+  if (act === "turn") { window.open("screenread.html?d=" + iso, "_blank"); return; }
   if (act === "viewlink") {
     const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "screenread.html?d=" + iso;
     navigator.clipboard?.writeText(url).then(() => toast("הלינק לצפייה הועתק · אפשר להדביק ולשלוח"), () => prompt("הלינק לצפייה:", url));

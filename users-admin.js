@@ -5,8 +5,8 @@
 // the roles: a list with check boxes, any of them together. None = the community site only; an admin has everything
 // "גישה לניהול" alone opens "האסיפה הקרובה" and "ארכיון מצגות", always, so they are never listed as a role (Uriya, 27.12)
 // three of them are one role with a choice inside it, צפיה or עריכה (Uriya, 27.12): [the key for עריכה, name, the key for צפיה]
-const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות", "duty_view"], ["meetings", "אסיפות שבת", "meetings_view"], ["sermons_edit", "דרשות", "sermons"], ["logs", "לוגים"]];
-const EDIT_ROLES = ["next", "duty", "duty_view", "meetings", "meetings_view", "sermons_edit", "sermons", "logs"]; // kept in duty_editors.roles
+const ROLES = [["admin", "מנהל/ת"], ["team", "צוות הלל וסאונד"], ["duty", "תורניות", "duty_view"], ["meetings", "אסיפות שבת", "meetings_view"], ["sermons_edit", "דרשות", "sermons"], ["slides", "שקופיות"], ["logs", "לוגים"]];
+const EDIT_ROLES = ["next", "duty", "duty_view", "meetings", "meetings_view", "sermons_edit", "sermons", "slides", "logs"]; // kept in duty_editors.roles
 const roleOf = (p) => (p.admin ? "admin" : ["team", ...EDIT_ROLES].filter((k) => p[k]).join(","));
 // "גישה לניהול" ("next") = may enter the management site. A check box of its own in the table (Uriya, 26.12), not in the list of roles;
 // any role brings it along, and taking it off takes the roles off too. The database gives it with every role by itself (has_role, site_members.sql)
@@ -79,7 +79,7 @@ function renderPeople() {
       <label class="u-acc-new"><input type="checkbox" name="role" value="next"> גישה לניהול</label>
       ${rolePick("", 'name="role"', "המשתמש/ת החדש/ה")}<button class="btn" type="submit">הוספה</button></form>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
-    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. בתורניות, באסיפות שבת ובדרשות בוחרים <b>צפיה</b> (רואים בלי לשנות) או <b>עריכה</b> (רואים ומשנים). מי שמסומן בדרשות, בצפיה או בעריכה, מופיע ברשימת הדוברים. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
+    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. בתורניות, באסיפות שבת ובדרשות בוחרים <b>צפיה</b> (רואים בלי לשנות) או <b>עריכה</b> (רואים ומשנים). מי שמסומן בדרשות, בצפיה או בעריכה, מופיע ברשימת הדוברים. <b>שקופיות</b> = להעביר מהטלפון את השקופיות במסך ההקרנה, בזמן ההקרנה. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
     <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>

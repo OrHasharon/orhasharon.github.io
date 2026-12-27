@@ -145,6 +145,17 @@
       .ops.open > .status { flex: 1 1 100%; justify-content: flex-start; }
       .ops .grp { gap: 3px; }
     }
+    /* "שקופיות": previous / next for whoever may turn the slides (screen.js, renderTurn) */
+    .turn { position: fixed; inset-inline: 0; bottom: 0; z-index: 11; display: flex; gap: 12px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); }
+    .turn button { flex: 1; min-height: 84px; font: 600 22px "Noto Sans Hebrew", sans-serif; color: #fff; background: #23242b; border: 1px solid rgba(255,255,255,.28); border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+    .turn [data-turn="next"] { flex: 1.6; background: #c8963a; border-color: #c8963a; color: #1b1408; }
+    .turn button:active { transform: scale(.98); } .turn button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .turn.off button { opacity: .55; }
+    /* sideways, or a computer: the slide fills the screen, so the two are small, in the corners */
+    @media (orientation: landscape) {
+      .turn { justify-content: space-between; pointer-events: none; }
+      .turn button, .turn [data-turn="next"] { flex: none; min-height: 56px; min-width: 116px; font-size: 18px; pointer-events: auto; opacity: .82; }
+    }
   </style>
 </head>
 <body>
@@ -168,6 +179,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="deck.js?v=13"></script>
   <script src="pptx-live.js?v=1"></script>
-  <script src="screen.js?v=36"></script>
+  <script src="screen.js?v=37"></script>
 </body>
 </html>
