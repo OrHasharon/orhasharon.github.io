@@ -79,12 +79,12 @@ function renderPeople() {
       <label class="u-acc-new"><input type="checkbox" name="role" value="next"> גישה לניהול</label>
       ${rolePick("", 'name="role"', "המשתמש/ת החדש/ה")}<button class="btn" type="submit">הוספה</button></form>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
-    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. בתורניות, באסיפות שבת ובדרשות בוחרים <b>צפיה</b> (רואים בלי לשנות) או <b>עריכה</b> (רואים ומשנים). מי שמסומן בדרשות, בצפיה או בעריכה, מופיע ברשימת הדוברים. <b>שקופיות</b> = להעביר מהטלפון את השקופיות במסך ההקרנה, בזמן ההקרנה. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
     <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
     ${ppl.declined.length ? `<h3>בקשות שנדחו</h3><ul class="adm-list">${ppl.declined.map((m) => `<li>${esc(m.name)} · <bdi dir="ltr">${esc(m.email)}</bdi> <button class="link-btn" data-p-yes="${esc(m.email)}">אישור בכל זאת</button> <button class="link-btn" data-p-forget="${esc(m.email)}">מחיקה</button></li>`).join("")}</ul>` : ""}
-    <p><button class="link-btn" data-p-refresh>רענון</button></p>`;
+    <p><button class="link-btn" data-p-refresh>רענון</button></p>
+    <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. בתורניות, באסיפות שבת ובדרשות בוחרים <b>צפיה</b> (רואים בלי לשנות) או <b>עריכה</b> (רואים ומשנים). מי שמסומן בדרשות, בצפיה או בעריכה, מופיע ברשימת הדוברים. <b>שקופיות</b> = להעביר מהטלפון את השקופיות במסך ההקרנה, בזמן ההקרנה. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>`;
   peopleFilter();
 }
 // search: hides rows without a re-render, so typing keeps the focus
