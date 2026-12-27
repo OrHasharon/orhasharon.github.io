@@ -120,44 +120,13 @@ function srOpen(b) {
 }
 function srOptions() {
   const { el, k, iso } = srPop, raw = el.querySelector("input").value.replace(/\s+/g, " ").trim(), words = srPlain(raw).split(" ").filter(Boolean), cur = srPlan(iso)[k];
-  if (srPop.add) { srAddOptions(words); return; }
   const all = k === "speaker" ? SR.people.filter((n) => !GROUPS.includes(n)).sort((a, b) => a.localeCompare(b, "he")) : SR.series.filter((s) => s.open).map((s) => s.name);
   const hit = all.filter((n) => words.every((w) => srPlain(n).includes(w))), exact = all.some((n) => srPlain(n) === srPlain(raw));
   el.querySelector(".sr-opts").innerHTML = (k === "speaker" && !raw ? `<p class="sr-cap">מורשים לדרשות</p>` : "") + hit.map((n) => `<div class="sr-opt"><button type="button" data-sr-set="${esc(n)}"${n === cur ? ' aria-current="true"' : ""}>${esc(n)}</button>${k === "series" ? `<button type="button" class="sr-end" data-sr-end="${esc(n)}" aria-label="הסרת הסדרה ${esc(n)} מהרשימה">הסרה מהרשימה</button>` : ""}</div>`).join("")
     + (raw && !exact ? `<div class="sr-opt"><button type="button" class="sr-new" data-sr-set="${esc(raw)}" data-new>${k === "speaker" ? "דובר/ת אורח/ת" : "➕ סדרה חדשה"}: ${esc(raw)}</button></div>` : "")
     + (!hit.length && !raw ? `<p class="sr-none">אין עדיין רשימה. כותבים שם למעלה.</p>` : "")
     + (cur && !raw ? `<div class="sr-opt"><button type="button" class="sr-none" data-sr-set="">בלי סדרה</button></div>` : "")
-    + (k === "speaker" && isAdmin ? `<div class="sr-opt sr-add"><button type="button" class="sr-new" data-sr-add>➕ הוספת אנשים לדרשות</button></div>` : "")
     + (k === "speaker" && !raw ? `<p class="hint">לדובר/ת אורח/ת: כותבים את השם בחיפוש.</p>` : "");
-}
-// "add people to the sermons" (admins, Uriya 26.12): the other users of the site; choosing one gives "דרשות (צפיה)", and the person joins the list above
-function srAddOptions(words) {
-  const box = srPop.el.querySelector(".sr-opts"), list = ppl.list.filter((p) => p.name && !p.sermons && !p.sermons_edit && !GROUPS.includes(p.name)).sort((a, b) => a.name.localeCompare(b.name, "he"));
-  const hit = list.filter((p) => words.every((w) => srPlain(p.name).includes(w)));
-  box.innerHTML = `<div class="sr-opt"><button type="button" class="sr-none" data-sr-back>→ חזרה לרשימה</button></div><p class="sr-cap">הוספת אנשים לדרשות</p>`
-    + (srPop.wait ? `<p class="sr-none">טוען…</p>` : hit.map((p) => `<div class="sr-opt"><button type="button" data-sr-grant="${esc(p.email)}">${esc(p.name)}</button></div>`).join("")
-      || `<p class="sr-none">אין מישהו נוסף בשם הזה בלשונית "משתמשים".</p>`);
-}
-async function srAddMode(on) {
-  const pop = srPop, input = pop.el.querySelector("input");
-  pop.add = on; pop.wait = on; input.value = ""; srOptions(); srPlace(); input.focus({ preventScroll: true });
-  if (!on) return;
-  await loadPeople();
-  pop.wait = false;
-  if (srPop === pop && pop.add) { srOptions(); srPlace(); }
-}
-// an admin is in the list only when added to it: the role is kept beside the admin rights, which don't change (setRole would replace them)
-const srAdminRole = (p) => () => p.editor ? sb.from("duty_editors").update({ roles: [...new Set([...(p.editor.roles || []), "sermons"])] }).eq("email", p.editor.email)
-  : sb.from("duty_editors").insert({ email: p.email, display_name: p.name || null, phone: p.phone || null, roles: ["sermons"] });
-async function srGrant(email) {
-  const p = personOf(email), pop = srPop;
-  if (!p || !confirm(`להוסיף את ${p.name} לדרשות?${p.admin ? "" : ` זה נותן "דרשות (צפיה)": אפשר לשבץ אותו/ה, והלשונית הזאת תיפתח לו/ה לצפיה בלבד.`}`)) return;
-  pop.wait = true; srOptions();
-  if (await saveSteps(`${p.name} נוסף/ה לדרשות ✓`, ...(p.admin ? [srAdminRole(p)] : setRole(p, [...roleOf(p).split(","), "sermons"].filter(Boolean).join(","))))) {
-    const { data } = await sb.rpc("sermon_people");
-    if (data) SR.people = data;
-  }
-  if (srPop === pop) srAddMode(false);
 }
 document.addEventListener("input", (e) => { if (srPop?.el.contains(e.target)) { srOptions(); srPlace(); } });
 addEventListener("scroll", srPlace, { passive: true, capture: true }); addEventListener("resize", srPlace);
@@ -165,7 +134,7 @@ document.addEventListener("keydown", (e) => {
   if (!srPop) return;
   if (e.key === "Escape") { srClose(true); return; }
   if (!srPop.el.contains(e.target)) return;
-  const opts = [...srPop.el.querySelectorAll("[data-sr-set], [data-sr-grant]")], i = opts.indexOf(e.target);
+  const opts = [...srPop.el.querySelectorAll("[data-sr-set]")], i = opts.indexOf(e.target);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = i + (e.key === "ArrowDown" ? 1 : -1); (opts[n] || (n < 0 ? srPop.el.querySelector("input") : opts[opts.length - 1]))?.focus(); }
   else if (e.key === "Enter" && e.target.matches("input") && e.target.value.trim()) { e.preventDefault(); opts[0]?.click(); }
 });
@@ -222,10 +191,6 @@ document.addEventListener("click", async (e) => {
     SR.series.find((x) => x.name === name).open = false; toast(`${name}: הוסרה מהרשימה`);
     if (srPop) { srOptions(); srPlace(); } return;
   }
-  if (e.target.closest("[data-sr-add]")) { srAddMode(true); return; }
-  if (e.target.closest("[data-sr-back]")) { srAddMode(false); return; }
-  const grant = e.target.closest("[data-sr-grant]");
-  if (grant) { srGrant(grant.dataset.srGrant); return; }
   const set = e.target.closest("[data-sr-set]");
   if (!set) return;
   const { iso, k } = srPop, v = set.dataset.srSet;
