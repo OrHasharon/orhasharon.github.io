@@ -740,3 +740,4 @@ main > .tabs button { white-space: nowrap; flex: none; }
 }
 .sr-pop, .sr-opts { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; } [data-theme="light"] .sr-pop, [data-theme="light"] .sr-opts { color-scheme: light; }
 .sr-opt button:disabled { opacity: .5; cursor: default; background: none; } .sr-cap { margin: 4px 10px; font-size: .85rem; color: var(--muted); } .sr-opts .hint { margin: 4px 10px; }
+#p-add { align-items: flex-start; } #p-add .u-acc-new { min-height: 40px; display: flex; align-items: center; } #p-add .u-roles { min-width: 270px; }
