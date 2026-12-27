@@ -8,6 +8,7 @@
 //     teams()      → Promise<[{name, phones}]>  (phones = how many; 0 = red "no phone")
 //     teamsHint    — html under the list (where new teams get their phones)
 //     onSaved()    — after every save (e.g. refresh the reminders tab)
+//     readOnly     — only show the roster (and its PDF / slide): nothing to change
 //     noAdd        — hide "+ מפגש חדש" (management site: meetings are added in the "אסיפות שבת" tab)
 //   })  → { reload() }
 function dutyRosterEditor(el, opts) {
@@ -39,6 +40,9 @@ function dutyRosterEditor(el, opts) {
   function render() {
     const teamOpts = R.teams.map((t) => `<option value="${esc(t.name)}">${esc(t.name)}${t.phones ? "" : " (בלי טלפון)"}</option>`).join("");
     const card = (m) => {
+      if (opts.readOnly) return `<div class="dr-card" data-iso="${m.iso}">
+        <h3><span>${esc(meetingKind(m))} · יום ${esc(m.day)} ${m.dateText.slice(0, 5)}${m.swapped ? " 🔁" : ""}</span><small>${esc(m.place || "")}</small></h3>
+        <div class="dr-chips">${teamsOf(m).map((t) => `<span class="dr-chip">${esc(t)}</span>`).join("") || `<span class="dr-hint">עוד אין תורנים</span>`}</div></div>`;
       const open = R.open === m.iso;
       return `<div class="dr-card" data-iso="${m.iso}">
         <h3><span>${esc(meetingKind(m))} · יום ${esc(m.day)} ${m.dateText.slice(0, 5)}${m.swapped ? " 🔁" : ""}</span><small>${esc(m.place || "")}</small></h3>
@@ -60,7 +64,7 @@ function dutyRosterEditor(el, opts) {
     };
     el.innerHTML = `
       ${exportBar()}
-${opts.noAdd ? "" : `      <form class="dr-form" data-dr-add>
+${opts.noAdd || opts.readOnly ? "" : `      <form class="dr-form" data-dr-add>
         <h3>+ מפגש חדש</h3>
         <label>תאריך<input type="date" name="date" required></label>
         <label>מקום<input name="place" list="dr-places" maxlength="120" placeholder="כפר הבפטיסטים"></label>
@@ -69,7 +73,7 @@ ${opts.noAdd ? "" : `      <form class="dr-form" data-dr-add>
       </form>`}
       <datalist id="dr-places">${places().map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
       ${R.meetings.map(card).join("") || `<p>אין מפגשים קרובים.</p>`}
-      <p class="dr-hint">צוות באדום = אין לו טלפון, ולכן לא יקבל תזכורת. ${opts.teamsHint || ""}</p>`;
+      ${opts.readOnly ? "" : `<p class="dr-hint">צוות באדום = אין לו טלפון, ולכן לא יקבל תזכורת. ${opts.teamsHint || ""}</p>`}`;
   }
 
   async function save(m, fields = {}, deleted = false) {

@@ -46,6 +46,8 @@ const dutyName = (phone) => (siteAcc.phones || []).find((p) => p.phone === phone
 
 function renderDuty() {
   const el = $("adm-duty");
+  el.hidden = !mayEdit("duty"); // "תורניות (צפיה)": the roster only, without the phone numbers
+  if (el.hidden) return;
   if (!dutyAdm.loaded) { el.innerHTML = `<h2>טלפונים ותזכורות</h2><p class="adm-hint">טוען…</p>`; dutyLoad().then(renderDuty); return; }
   if (dutyAdm.missing) {
     el.innerHTML = `<h2>טלפונים ותזכורות</h2><p class="db-warning">כדי לשייך טלפונים לצוותים, לשלוח תזכורות ולאפשר החלפות, צריך להריץ ב-Supabase את <b dir="ltr">duty.sql</b>.</p>`;
@@ -149,7 +151,7 @@ function renderRosterAdmin() {
   const el = $("adm-roster");
   if (!rosterEd) {
     el.innerHTML = `<h2>שיבוץ התורנויות</h2>
-      <p class="adm-hint">השיבוץ שמופיע באתר. כל שינוי נשמר מיד ומופיע לכולם. מיכל עורכת את אותו שיבוץ מהלינק שלה.</p>
+      <p class="adm-hint">${mayEdit("duty") ? "השיבוץ שמופיע באתר. כל שינוי נשמר מיד ומופיע לכולם. מיכל עורכת את אותו שיבוץ מהלינק שלה." : `השיבוץ שמופיע באתר. לצפיה בלבד: משנה אותו מי שיש לו/ה "תורניות (עריכה)".`}</p>
       <div id="adm-roster-box"><p class="adm-hint">טוען…</p></div>`;
     rosterEd = dutyRosterEditor($("adm-roster-box"), {
       save: async (r) => {
@@ -164,6 +166,7 @@ function renderRosterAdmin() {
       },
       teamsHint: `צוות חדש מקבל טלפונים למטה, ב"צוותים וטלפונים".`,
       onSaved: () => { dutyAdm.loaded = false; if (typeof meetingsChanged === "function") meetingsChanged(); },
+      readOnly: !mayEdit("duty"),
       noAdd: true,   // new meetings: the "אסיפות שבת" tab   // the duty tab reloads with the new roster
     });
   }
@@ -224,6 +227,12 @@ const dateField = (iso, attr) => `<span class="meet-date" role="button" tabindex
 
 function drawMeetings() {
   const el = $("adm-meetings");
+  if (!mayEdit("meetings")) { // "אסיפות שבת (צפיה)"
+    el.innerHTML = `<h2>אסיפות שבת</h2><p class="adm-hint">האסיפות הקרובות. לצפיה בלבד: משנה אותן מי שיש לו/ה "אסיפות שבת (עריכה)".</p>
+      ${meetAdm.list.length ? `<div class="duty-table"><table><thead><tr><th>תאריך</th><th>יום</th><th>מפגש</th><th>מיקום</th><th>תורנות</th></tr></thead><tbody>${meetAdm.list.map((m) =>
+        `<tr><td>${dmy(m.iso)}</td><td>${esc(m.day)}</td><td>${esc(meetingKind(m))}</td><td>${esc(m.place || "")}</td><td class="adm-hint">${esc(m.duty || "טרם שובץ")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}`;
+    return;
+  }
   const rows = meetAdm.list.map((m) => `<tr data-meet="${m.iso}">
       <td>${dateField(m.iso, "data-meet-date")}</td>
       <td>${esc(m.day)}</td><td>${kindSelect(meetingKind(m), "data-meet-kind")}</td>

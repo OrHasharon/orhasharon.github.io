@@ -194,9 +194,9 @@ declare
 begin
   if tg_table_name = 'duty_editors' then
     nm := coalesce(nullif(trim(r ->> 'display_name'), ''), r ->> 'email');
-    select string_agg(case x when 'next' then 'גישה לניהול' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into plus from
+    select string_agg(case x when 'next' then 'גישה לניהול' when 'duty' then 'תורניות (עריכה)' when 'duty_view' then 'תורניות (צפיה)' when 'meetings' then 'אסיפות שבת (עריכה)' when 'meetings_view' then 'אסיפות שבת (צפיה)' when 'sermons_edit' then 'דרשות (עריכה)' when 'sermons' then 'דרשות (צפיה)' when 'logs' then 'לוגים' else x end, ', ') into plus from
       (select jsonb_array_elements_text(coalesce(n -> 'roles', '[]')) x except select jsonb_array_elements_text(coalesce(o -> 'roles', '[]'))) q;
-    select string_agg(case x when 'next' then 'גישה לניהול' when 'duty' then 'תורניות' when 'meetings' then 'אסיפות שבת' when 'sermons' then 'דרשות' when 'logs' then 'לוגים' else x end, ', ') into minus from
+    select string_agg(case x when 'next' then 'גישה לניהול' when 'duty' then 'תורניות (עריכה)' when 'duty_view' then 'תורניות (צפיה)' when 'meetings' then 'אסיפות שבת (עריכה)' when 'meetings_view' then 'אסיפות שבת (צפיה)' when 'sermons_edit' then 'דרשות (עריכה)' when 'sermons' then 'דרשות (צפיה)' when 'logs' then 'לוגים' else x end, ', ') into minus from
       (select jsonb_array_elements_text(coalesce(o -> 'roles', '[]')) x except select jsonb_array_elements_text(coalesce(n -> 'roles', '[]'))) q;
     if plus is not null then perform or_hasharon_worship.log_add(null, 'users', 'add', null, nm || ': ' || plus); end if;
     if minus is not null then perform or_hasharon_worship.log_add(null, 'users', 'remove', null, nm || ': ' || minus); end if;
@@ -269,11 +269,11 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- the "דרשות" role (duty_editors.roles): the speaker's link, uploading and taking off a sermon. The team keeps what it had.
+-- "דרשות (עריכה)" = sermons_edit, "דרשות (צפיה)" = sermons, view only (duty_editors.roles; Uriya, 2026-12-27). sermons_edit: the speaker's link, uploading and taking off a sermon. The team keeps what it had.
 create or replace function or_hasharon_worship.is_sermon_editor() returns boolean
 language sql stable security definer set search_path = '' as $$
   select or_hasharon_worship.is_allowed() or exists (select 1 from or_hasharon_worship.duty_editors
-    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')) and 'sermons' = any(roles));
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')) and 'sermons_edit' = any(roles));
 $$;
 revoke all on function or_hasharon_worship.is_sermon_editor() from public, anon;
 grant execute on function or_hasharon_worship.is_sermon_editor() to authenticated;
@@ -296,7 +296,7 @@ begin
 end $$;
 
 -- ---------- every tab of the management site has its permission (2026-12-26) ----------
--- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next ("גישה לניהול") / duty / meetings / sermons / logs; an admin has everything.
+-- allowed_users = "צוות הלל וסאונד" (שיבוץ, הצוות, שירים); duty_editors.roles = next ("גישה לניהול") / duty, duty_view / meetings, meetings_view / sermons_edit, sermons (= view) / logs (a view role writes nothing in its tab); an admin has everything.
 -- "האסיפה הקרובה" and "ארכיון מצגות" are open to whoever has any of them, so those people read (never write) what the two tabs show.
 create or replace function or_hasharon_worship.has_role(r text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -341,10 +341,10 @@ grant select, insert, update on or_hasharon_worship.meeting_sermons to authentic
 drop policy if exists "staff read" on or_hasharon_worship.meeting_sermons;
 create policy "staff read" on or_hasharon_worship.meeting_sermons for select to authenticated using (or_hasharon_worship.is_staff());
 drop policy if exists "sermons role adds" on or_hasharon_worship.meeting_sermons;
-create policy "sermons role adds" on or_hasharon_worship.meeting_sermons for insert to authenticated with check (or_hasharon_worship.has_role('sermons'));
+create policy "sermons role adds" on or_hasharon_worship.meeting_sermons for insert to authenticated with check (or_hasharon_worship.has_role('sermons_edit'));
 drop policy if exists "sermons role edits" on or_hasharon_worship.meeting_sermons;
 create policy "sermons role edits" on or_hasharon_worship.meeting_sermons for update to authenticated
-  using (or_hasharon_worship.has_role('sermons')) with check (or_hasharon_worship.has_role('sermons'));
+  using (or_hasharon_worship.has_role('sermons_edit')) with check (or_hasharon_worship.has_role('sermons_edit'));
 create or replace function or_hasharon_worship.log_sermon_plan() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare o jsonb := case when tg_op = 'INSERT' then '{}'::jsonb else to_jsonb(old) end; n jsonb := to_jsonb(new); k text; lbl text;
@@ -380,10 +380,10 @@ grant select, insert, update on or_hasharon_worship.sermon_series to authenticat
 drop policy if exists "staff read" on or_hasharon_worship.sermon_series;
 create policy "staff read" on or_hasharon_worship.sermon_series for select to authenticated using (or_hasharon_worship.is_staff());
 drop policy if exists "sermons role adds" on or_hasharon_worship.sermon_series;
-create policy "sermons role adds" on or_hasharon_worship.sermon_series for insert to authenticated with check (or_hasharon_worship.has_role('sermons'));
+create policy "sermons role adds" on or_hasharon_worship.sermon_series for insert to authenticated with check (or_hasharon_worship.has_role('sermons_edit'));
 drop policy if exists "sermons role edits" on or_hasharon_worship.sermon_series;
 create policy "sermons role edits" on or_hasharon_worship.sermon_series for update to authenticated
-  using (or_hasharon_worship.has_role('sermons')) with check (or_hasharon_worship.has_role('sermons'));
+  using (or_hasharon_worship.has_role('sermons_edit')) with check (or_hasharon_worship.has_role('sermons_edit'));
 create or replace function or_hasharon_worship.log_series() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -396,13 +396,13 @@ revoke all on function or_hasharon_worship.log_series() from public, anon, authe
 drop trigger if exists audit on or_hasharon_worship.sermon_series;
 create trigger audit after insert or update on or_hasharon_worship.sermon_series for each row execute function or_hasharon_worship.log_series();
 
--- choosing a speaker: only whoever has the "דרשות" role (an admin has every role), not the whole community (Uriya, 26.12); a guest's name is typed in.
+-- choosing a speaker: only whoever has one of the two "דרשות" roles, not the whole community (Uriya, 26.12); a guest's name is typed in.
 -- And one person's phone / e-mail for the WhatsApp message
 create or replace function or_hasharon_worship.sermon_people() returns text[]
 language sql stable security definer set search_path = '' as $$
-  select case when or_hasharon_worship.has_role('sermons') then coalesce((select array_agg(distinct n) from (
+  select case when or_hasharon_worship.has_role('sermons_edit') then coalesce((select array_agg(distinct n) from (
     select trim(coalesce(m.name, s.name, u.display_name, d.display_name)) n
-    from (select lower(email) mail from or_hasharon_worship.duty_editors where 'sermons' = any(roles)) r
+    from (select lower(email) mail from or_hasharon_worship.duty_editors where roles && array['sermons', 'sermons_edit']) r
     left join or_hasharon_worship.allowed_users u on lower(u.email) = r.mail
     left join or_hasharon_worship.members m on m.id = u.member_id
     left join or_hasharon_worship.site_members s on lower(s.email) = r.mail
@@ -414,7 +414,7 @@ language sql stable security definer set search_path = '' as $$
     select u.phone, u.email, 1 o from or_hasharon_worship.allowed_users u join or_hasharon_worship.members m on m.id = u.member_id where trim(m.name) = trim(p_name)
     union all select phone, email, 2 from or_hasharon_worship.site_members where trim(name) = trim(p_name) and status = 'approved'
     union all select phone, null, 3 from or_hasharon_worship.site_phones where trim(name) = trim(p_name)) c
-  where or_hasharon_worship.has_role('sermons') order by (coalesce(c.phone, '') = ''), c.o limit 1;
+  where or_hasharon_worship.has_role('sermons_edit') order by (coalesce(c.phone, '') = ''), c.o limit 1;
 $$;
 revoke all on function or_hasharon_worship.sermon_people() from public, anon;
 revoke all on function or_hasharon_worship.sermon_contact(text) from public, anon;

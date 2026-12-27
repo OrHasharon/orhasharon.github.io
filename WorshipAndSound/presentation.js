@@ -66,8 +66,8 @@ const byLine = (row) => row?.updated_at ? `${row.updated_by ? `ע״י ${esc(whoN
 
 // the meeting's presentation (sermon, prayer requests, parasha, the Supper verse): every signed-in team member
 // (the database allows the same: is_allowed()); the songs of the session stay with the worship leader (setlist.js)
-// the sermon file: the worship team and the "דרשות" role. The songs of the meeting: the worship team
-const ptCanManage = () => typeof user !== "undefined" && !!user && (isTeam || mayTab("sermons"));
+// the sermon file: the worship team and "דרשות (עריכה)". The songs of the meeting: the worship team
+const ptCanManage = () => typeof user !== "undefined" && !!user && (isTeam || maySermons());
 const ptCanEdit = () => typeof user !== "undefined" && !!user && isTeam;
 // prayer requests, the week's parasha and the Lord's Supper: the team and whoever has any role ("גישה לניהול" and up); the database checks the same (site_members.sql)
 const ptCanText = () => ptCanEdit() || (typeof user !== "undefined" && !!user && myRoles.length > 0);

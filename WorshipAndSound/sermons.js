@@ -1,4 +1,4 @@
-// The "דרשות" tab (admins, and whoever has the "דרשות" role): the sermon of every coming meeting (the speaker's link, upload, take off — one row each, the same actions as in the
+// The "דרשות" tab (admins and "דרשות (עריכה)" change it, "דרשות (צפיה)" only reads it: maySermons in ws.js): the sermon of every coming meeting (the speaker's link, upload, take off — one row each, the same actions as in the
 // "ארכיון מצגות" and "האסיפה הקרובה" tabs, presentation.js), and below it the past sermons: the video on YouTube and the speaker's file, when there is one.
 const SR = { videos: null, series: [], people: [], q: "", shown: 12, draft: {} };
 const srFileUrl = (info) => sb.storage.from("sermons").getPublicUrl(info.file_path).data.publicUrl;
@@ -21,10 +21,10 @@ function srRow(m) {
   return `<tr data-sr="${iso}"><td data-l="תאריך"><b>${day}</b></td><td class="sr-wide">${esc(m.day || "")}</td><td data-l="מפגש">${esc(meetingKind(m))}</td><td class="sr-wide">${esc(m.place || "")}</td>
     <td data-l="דובר/ת">${srSpeaker(iso, day)}</td><td data-l="סדרה">${srSeries(iso, day)}</td><td data-l="קטע / נושא">${srTopic(iso, day)}</td>
     <td data-l="מצגת דרשה">${has ? srFile(info) : `<span class="sr-none">עוד לא הועלתה</span>`}</td>
-    <td class="sr-act" data-l="פעולות">${PT.missing || !ptCanManage(iso) ? "" : `<div>
+    ${!maySermons() ? "" : `<td class="sr-act" data-l="פעולות">${PT.missing ? "" : `<div>
       <label class="link-btn">${has ? "החלפה" : "העלאה"}<input type="file" class="sr-in" accept="${accept}" data-pt-file="${iso}" aria-label="${has ? "החלפת" : "העלאת"} מצגת הדרשה של ${day}"></label>
       <button class="link-btn" data-pt="link" data-iso="${iso}" aria-label="לינק לדובר/ת של ${day}">לינק לדובר/ת</button>
-      ${has ? `<button class="link-btn${armed ? " sr-armed" : ""}" data-pt="clear" data-iso="${iso}">${armed ? "לחיצה נוספת להסרה" : "הסרה"}</button>` : ""}</div>`}</td></tr>`;
+      ${has ? `<button class="link-btn${armed ? " sr-armed" : ""}" data-pt="clear" data-iso="${iso}">${armed ? "לחיצה נוספת להסרה" : "הסרה"}</button>` : ""}</div>`}</td>`}</tr>`;
 }
 
 // past sermons, newest first: every video, plus a speaker's file of a meeting whose video isn't up (yet)
@@ -54,8 +54,8 @@ function renderSermons() {
   const typing = document.activeElement?.id === "sr-q", at = document.activeElement?.closest?.("[data-sr-topic]"), sel = at && [at.dataset.srTopic, at.selectionStart, at.selectionEnd];
   const next = upcomingMeetings(state.meetings).slice(0, 6);
   el.innerHTML = `<div class="adm-box"><h2>דרשות</h2>
-    <p class="adm-hint">משבצים כאן דובר/ת וסדרה לכל אסיפה, וכותבים את הקטע או הנושא של הדרשה (נשמר לבד). השיבוץ מופיע ב"האסיפה הקרובה", ולא באתר הקהילה. מעלים את מצגת הדרשה, או שולחים לדובר/ת לינק להעלאה. אפשר להעלות גם מהלשונית "האסיפה הקרובה", וזו אותה מצגת.</p>${PT.missing ? ptWarnings() : ""}
-    ${next.length ? `<div class="duty-table"><table class="sr-table sr-next"><thead><tr><th>תאריך</th><th class="sr-wide">יום</th><th>מפגש</th><th class="sr-wide">מיקום</th><th>דובר/ת</th><th>סדרה</th><th>קטע / נושא</th><th>מצגת דרשה</th><th>פעולות</th></tr></thead><tbody>${next.map(srRow).join("")}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}</div>
+    <p class="adm-hint">${!maySermons() ? `מי דורש/ת בכל אסיפה, באיזו סדרה ועל מה. לצפיה בלבד: את השיבוץ משנה מי שיש לו/ה "דרשות (עריכה)".` : `משבצים כאן דובר/ת וסדרה לכל אסיפה, וכותבים את הקטע או הנושא של הדרשה (נשמר לבד). השיבוץ מופיע ב"האסיפה הקרובה", ולא באתר הקהילה. מעלים את מצגת הדרשה, או שולחים לדובר/ת לינק להעלאה. אפשר להעלות גם מהלשונית "האסיפה הקרובה", וזו אותה מצגת.`}</p>${PT.missing ? ptWarnings() : ""}
+    ${next.length ? `<div class="duty-table"><table class="sr-table sr-next"><thead><tr><th>תאריך</th><th class="sr-wide">יום</th><th>מפגש</th><th class="sr-wide">מיקום</th><th>דובר/ת</th><th>סדרה</th><th>קטע / נושא</th><th>מצגת דרשה</th>${maySermons() ? "<th>פעולות</th>" : ""}</tr></thead><tbody>${next.map(srRow).join("")}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}</div>
     <div class="adm-box"><h2>דרשות קודמות</h2>
     <input class="lg-search" type="search" id="sr-q" placeholder="חיפוש לפי נושא, קטע, סדרה או תאריך" aria-label="חיפוש בדרשות" value="${esc(SR.q)}">
     <div id="sr-past">${srPastHtml()}</div></div>`;
@@ -68,16 +68,18 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-sr-more]
 const srPlan = (iso) => state.plans?.get(iso) || {};
 function srSpeaker(iso, day) {
   const p = srPlan(iso), pending = p.status === "pending", n = esc(p.speaker || "");
+  if (!maySermons()) return p.speaker ? `<span class="person${pending ? " pending" : ""}"${pending ? ' title="ממתין/ה לאישור"' : ""}>${pending ? "⏳ " : ""}${n}</span>` : `<span class="sr-none">עוד לא שובץ/ה</span>`;
   return p.speaker ? `<span class="person${pending ? " pending" : ""}"${pending ? ' title="ממתין/ה לאישור"' : ""}>${pending ? "⏳ " : p.invite_token ? `<span class="ok" title="אושר">${CHECK_ICON}</span> ` : ""}${n}<button data-sr-notify="${iso}" class="sr-wa" title="הודעה בוואטסאפ / מייל" aria-label="הודעה ל${n}">${WA_ICON}</button><button data-sr-off="${iso}" title="הסרה מהשיבוץ" aria-label="הסרת ${n}">✕</button></span>`
     : `<button class="assign" type="button" data-sr-open="speaker" data-iso="${iso}" aria-haspopup="dialog" aria-label="שיבוץ דובר/ת ב-${day}">+ שיבוץ</button>`;
 }
 function srSeries(iso, day) {
   const cur = srPlan(iso).series;
+  if (!maySermons()) return cur ? `<span>${esc(cur)}</span>` : `<span class="sr-none">עוד לא נבחרה</span>`;
   return `<button class="sr-pick${cur ? "" : " none"}" type="button" data-sr-open="series" data-iso="${iso}" aria-haspopup="dialog" aria-label="סדרה ב-${day}: ${esc(cur || "לא נבחרה")}">${esc(cur || "בחירת סדרה")}</button>`;
 }
 
 // free text: the passage (קולוסים ד 1-6) or the subject. Saved on leaving the box or on Enter; what is being typed survives a redraw (SR.draft)
-const srTopic = (iso, day) => `<textarea class="sr-topic" rows="1" maxlength="200" data-sr-topic="${iso}" placeholder="קטע או נושא" aria-label="קטע או נושא הדרשה של ${day}">${esc(SR.draft[iso] ?? srPlan(iso).topic ?? "")}</textarea>`;
+const srTopic = (iso, day) => !maySermons() ? (srPlan(iso).topic ? `<span>${esc(srPlan(iso).topic)}</span>` : `<span class="sr-none">עוד לא נכתב</span>`) : `<textarea class="sr-topic" rows="1" maxlength="200" data-sr-topic="${iso}" placeholder="קטע או נושא" aria-label="קטע או נושא הדרשה של ${day}">${esc(SR.draft[iso] ?? srPlan(iso).topic ?? "")}</textarea>`;
 document.addEventListener("input", (e) => { if (e.target.matches?.("[data-sr-topic]")) SR.draft[e.target.dataset.srTopic] = e.target.value; });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.matches?.("[data-sr-topic]")) { e.preventDefault(); e.target.blur(); } });
 document.addEventListener("focusout", async (e) => {
@@ -128,9 +130,9 @@ function srOptions() {
     + (k === "speaker" && isAdmin ? `<div class="sr-opt sr-add"><button type="button" class="sr-new" data-sr-add>➕ הוספת אנשים לדרשות</button></div>` : "")
     + (k === "speaker" && !raw ? `<p class="hint">לדובר/ת אורח/ת: כותבים את השם בחיפוש.</p>` : "");
 }
-// "add people to the sermons" (admins, Uriya 26.12): the other users of the site; choosing one gives the "דרשות" role, and the person joins the list above
+// "add people to the sermons" (admins, Uriya 26.12): the other users of the site; choosing one gives "דרשות (צפיה)", and the person joins the list above
 function srAddOptions(words) {
-  const box = srPop.el.querySelector(".sr-opts"), list = ppl.list.filter((p) => p.name && !p.sermons && !GROUPS.includes(p.name)).sort((a, b) => a.name.localeCompare(b.name, "he"));
+  const box = srPop.el.querySelector(".sr-opts"), list = ppl.list.filter((p) => p.name && !p.sermons && !p.sermons_edit && !GROUPS.includes(p.name)).sort((a, b) => a.name.localeCompare(b.name, "he"));
   const hit = list.filter((p) => words.every((w) => srPlain(p.name).includes(w)));
   box.innerHTML = `<div class="sr-opt"><button type="button" class="sr-none" data-sr-back>→ חזרה לרשימה</button></div><p class="sr-cap">הוספת אנשים לדרשות</p>`
     + (srPop.wait ? `<p class="sr-none">טוען…</p>` : hit.map((p) => `<div class="sr-opt"><button type="button" data-sr-grant="${esc(p.email)}">${esc(p.name)}</button></div>`).join("")
@@ -149,7 +151,7 @@ const srAdminRole = (p) => () => p.editor ? sb.from("duty_editors").update({ rol
   : sb.from("duty_editors").insert({ email: p.email, display_name: p.name || null, phone: p.phone || null, roles: ["sermons"] });
 async function srGrant(email) {
   const p = personOf(email), pop = srPop;
-  if (!p || !confirm(`להוסיף את ${p.name} לדרשות?${p.admin ? "" : ` זה נותן תפקיד "דרשות": אפשר לשבץ אותו/ה, וגם תיפתח לו/ה הלשונית הזאת באתר הניהול.`}`)) return;
+  if (!p || !confirm(`להוסיף את ${p.name} לדרשות?${p.admin ? "" : ` זה נותן "דרשות (צפיה)": אפשר לשבץ אותו/ה, והלשונית הזאת תיפתח לו/ה לצפיה בלבד.`}`)) return;
   pop.wait = true; srOptions();
   if (await saveSteps(`${p.name} נוסף/ה לדרשות ✓`, ...(p.admin ? [srAdminRole(p)] : setRole(p, [...roleOf(p).split(","), "sermons"].filter(Boolean).join(","))))) {
     const { data } = await sb.rpc("sermon_people");
