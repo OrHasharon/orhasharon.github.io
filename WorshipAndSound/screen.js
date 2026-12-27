@@ -661,7 +661,11 @@ async function remoteSermon() {
   remoteSermon.busy = true;
   try {
     const { data, error } = await sb.rpc("sermon_for", { c: S.code });
-    const r = !error && data?.[0];
+    let r = !error && data?.[0];
+    if (!r?.path) { // sermon_for knows only yesterday and on; a past meeting (the archive): read as whoever is signed in on this computer
+      const { data: past } = await sb.from("sermon_links").select("file_path, file_name, uploaded_at").eq("meeting_date", S.date).limit(1);
+      if (past?.[0]?.file_path) r = { path: past[0].file_path, file_name: past[0].file_name, uploaded_at: past[0].uploaded_at };
+    }
     if (!r?.path) return; // nothing uploaded (or sermon.sql hasn't run yet)
     S.sermonRemoteAt = r.uploaded_at;
     let rec = null;
