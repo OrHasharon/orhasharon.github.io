@@ -121,12 +121,24 @@ function srOpen(b) {
 function srOptions() {
   const { el, k, iso } = srPop, raw = el.querySelector("input").value.replace(/\s+/g, " ").trim(), words = srPlain(raw).split(" ").filter(Boolean), cur = srPlan(iso)[k];
   const all = k === "speaker" ? SR.people.filter((n) => !GROUPS.includes(n)).sort((a, b) => a.localeCompare(b, "he")) : SR.series.filter((s) => s.open).map((s) => s.name);
+  if (srPop.add) { // "סדרה חדשה": the line on top is the name of the new series
+    const same = all.find((n) => srPlain(n) === srPlain(raw));
+    el.querySelector(".sr-opts").innerHTML = `${same ? `<p class="sr-none">הסדרה הזאת כבר ברשימה.</p>` : ""}<div class="sr-opt"><button type="button" class="sr-new" data-sr-set="${esc(same || raw)}"${same ? "" : " data-new"}${raw ? "" : " disabled"}>${same ? `שיבוץ: ${esc(same)}` : "הוספה ושיבוץ לאסיפה"}</button></div><div class="sr-opt"><button type="button" class="sr-none" data-sr-list>→ חזרה לרשימה</button></div>`;
+    return;
+  }
   const hit = all.filter((n) => words.every((w) => srPlain(n).includes(w))), exact = all.some((n) => srPlain(n) === srPlain(raw));
   el.querySelector(".sr-opts").innerHTML = (k === "speaker" && !raw ? `<p class="sr-cap">מורשים לדרשות</p>` : "") + hit.map((n) => `<div class="sr-opt"><button type="button" data-sr-set="${esc(n)}"${n === cur ? ' aria-current="true"' : ""}>${esc(n)}</button>${k === "series" ? `<button type="button" class="sr-end" data-sr-end="${esc(n)}" aria-label="הסרת הסדרה ${esc(n)} מהרשימה">הסרה מהרשימה</button>` : ""}</div>`).join("")
+    + (k === "series" && !raw ? `<div class="sr-opt"><button type="button" class="sr-new" data-sr-fresh>➕ סדרה חדשה</button></div>` : "")
     + (raw && !exact ? `<div class="sr-opt"><button type="button" class="sr-new" data-sr-set="${esc(raw)}" data-new>${k === "speaker" ? "דובר/ת אורח/ת" : "➕ סדרה חדשה"}: ${esc(raw)}</button></div>` : "")
     + (!hit.length && !raw ? `<p class="sr-none">אין עדיין רשימה. כותבים שם למעלה.</p>` : "")
     + (cur && !raw ? `<div class="sr-opt"><button type="button" class="sr-none" data-sr-set="">בלי סדרה</button></div>` : "")
     + (k === "speaker" && !raw ? `<p class="hint">לדובר/ת אורח/ת: כותבים את השם בחיפוש.</p>` : "");
+}
+function srAddMode(on) {
+  const input = srPop.el.querySelector("input");
+  srPop.add = on; input.value = ""; input.type = on ? "text" : "search";
+  input.placeholder = on ? "שם הסדרה החדשה" : "חיפוש סדרה, או שם של סדרה חדשה"; input.setAttribute("aria-label", on ? "שם הסדרה החדשה" : "חיפוש");
+  srOptions(); srPlace(); input.focus({ preventScroll: true });
 }
 document.addEventListener("input", (e) => { if (srPop?.el.contains(e.target)) { srOptions(); srPlace(); } });
 addEventListener("scroll", srPlace, { passive: true, capture: true }); addEventListener("resize", srPlace);
@@ -134,7 +146,7 @@ document.addEventListener("keydown", (e) => {
   if (!srPop) return;
   if (e.key === "Escape") { srClose(true); return; }
   if (!srPop.el.contains(e.target)) return;
-  const opts = [...srPop.el.querySelectorAll("[data-sr-set]")], i = opts.indexOf(e.target);
+  const opts = [...srPop.el.querySelectorAll("[data-sr-set]:not(:disabled), [data-sr-fresh]")], i = opts.indexOf(e.target);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = i + (e.key === "ArrowDown" ? 1 : -1); (opts[n] || (n < 0 ? srPop.el.querySelector("input") : opts[opts.length - 1]))?.focus(); }
   else if (e.key === "Enter" && e.target.matches("input") && e.target.value.trim()) { e.preventDefault(); opts[0]?.click(); }
 });
@@ -182,6 +194,8 @@ document.addEventListener("click", async (e) => {
   }
   if (!srPop) return;
   if (!srPop.el.contains(e.target)) { if (e.target.isConnected) srClose(); return; }
+  if (e.target.closest("[data-sr-fresh]")) { srAddMode(true); return; }
+  if (e.target.closest("[data-sr-list]")) { srAddMode(false); return; }
   const end = e.target.closest("[data-sr-end]");
   if (end) {
     const name = end.dataset.srEnd;

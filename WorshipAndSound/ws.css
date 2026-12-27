@@ -739,4 +739,4 @@ main > .tabs button { white-space: nowrap; flex: none; }
   .pt-old td[data-l] > * { grid-column: 2; } .pt-old small { display: inline; } .pt-old .sr-act div { flex-direction: row; gap: 20px; }
 }
 .sr-pop, .sr-opts { color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; } [data-theme="light"] .sr-pop, [data-theme="light"] .sr-opts { color-scheme: light; }
-.sr-cap { margin: 4px 10px; font-size: .85rem; color: var(--muted); } .sr-opts .hint { margin: 4px 10px; }
+.sr-opt button:disabled { opacity: .5; cursor: default; background: none; } .sr-cap { margin: 4px 10px; font-size: .85rem; color: var(--muted); } .sr-opts .hint { margin: 4px 10px; }
