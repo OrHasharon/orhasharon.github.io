@@ -328,11 +328,13 @@ create table if not exists or_hasharon_worship.meeting_sermons (
   meeting_date date primary key,
   speaker text check (length(speaker) between 1 and 120),
   series text check (length(series) between 1 and 160),
+  topic text check (length(topic) between 1 and 200),  -- free text: the passage, or the subject of the sermon
   status text check (status in ('pending', 'confirmed')),  -- the speaker's answer, as in signups
   invite_token uuid unique,
   invited_by text,
   updated_at timestamptz not null default now()
 );
+alter table or_hasharon_worship.meeting_sermons add column if not exists topic text check (length(topic) between 1 and 200);
 alter table or_hasharon_worship.meeting_sermons enable row level security;
 revoke all on or_hasharon_worship.meeting_sermons from anon, authenticated;
 grant select, insert, update on or_hasharon_worship.meeting_sermons to authenticated;
@@ -351,7 +353,7 @@ begin
   if n ->> 'speaker' is not null and o ->> 'speaker' = n ->> 'speaker' and o ->> 'status' = 'pending' and n ->> 'status' = 'confirmed' then
     perform or_hasharon_worship.log_add(null, 'sermon', 'confirm', new.meeting_date, 'דובר/ת: ' || (n ->> 'speaker'), 'סומן כמאושר בלי לחכות לתשובה');
   end if;
-  for k, lbl in select * from (values ('speaker', 'דובר/ת'), ('series', 'סדרה')) v(a, b) loop
+  for k, lbl in select * from (values ('speaker', 'דובר/ת'), ('series', 'סדרה'), ('topic', 'קטע / נושא')) v(a, b) loop
     if o ->> k is distinct from n ->> k then
       if n ->> k is null then perform or_hasharon_worship.log_add(null, 'sermon', 'clear', new.meeting_date, lbl || ': ' || (o ->> k));
       else perform or_hasharon_worship.log_add(null, 'sermon', 'plan', new.meeting_date, lbl || ': ' || coalesce((o ->> k) || ' ← ', '') || (n ->> k)); end if;

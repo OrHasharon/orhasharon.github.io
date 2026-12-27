@@ -108,7 +108,7 @@ function nextMeetingCard(mt) {
       <h2>${esc(meetingKind(mt))} · יום ${esc(mt.day || "")} ${mt.dateText.slice(0, 5)}</h2>
     </header>
     <dl class="nc-facts">
-      <div><dt>דובר/ת</dt><dd>${plan?.speaker ? `<span class="nc-name${plan.status === "pending" ? " pending" : ""}"${plan.status === "pending" ? ' title="ממתין/ה לאישור"' : ""}>${plan.status === "pending" ? "⏳ " : ""}${esc(plan.speaker)}</span>` : `<span class="nc-missing">עוד לא שובץ/ה</span>`}${plan?.series ? `<small>סדרה: ${esc(plan.series)}</small>` : ""}</dd></div>
+      <div><dt>דובר/ת</dt><dd>${plan?.speaker ? `<span class="nc-name${plan.status === "pending" ? " pending" : ""}"${plan.status === "pending" ? ' title="ממתין/ה לאישור"' : ""}>${plan.status === "pending" ? "⏳ " : ""}${esc(plan.speaker)}</span>` : `<span class="nc-missing">עוד לא שובץ/ה</span>`}${plan?.series ? `<small>סדרה: ${esc(plan.series)}</small>` : ""}${plan?.topic ? `<small>קטע / נושא: ${esc(plan.topic)}</small>` : ""}</dd></div>
       <div><dt>תורנים</dt><dd>${mt.duty ? esc(mt.duty) : `<span class="nc-missing">טרם שובצו</span>`}</dd></div>
       <div><dt>מיקום</dt><dd>${mt.place ? `📍 ${esc(mt.place)}` : `<span class="nc-missing">עוד לא נקבע</span>`}</dd></div>
     </dl>

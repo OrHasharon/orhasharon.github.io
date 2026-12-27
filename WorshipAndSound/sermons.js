@@ -1,6 +1,6 @@
 // The "דרשות" tab (admins, and whoever has the "דרשות" role): the sermon of every coming meeting (the speaker's link, upload, take off — one row each, the same actions as in the
 // "ארכיון מצגות" and "האסיפה הקרובה" tabs, presentation.js), and below it the past sermons: the video on YouTube and the speaker's file, when there is one.
-const SR = { videos: null, series: [], people: [], q: "", shown: 12 };
+const SR = { videos: null, series: [], people: [], q: "", shown: 12, draft: {} };
 const srFileUrl = (info) => sb.storage.from("sermons").getPublicUrl(info.file_path).data.publicUrl;
 const srFile = (info) => `<a href="${esc(srFileUrl(info))}" target="_blank" rel="noopener">${/\.pptx$/i.test(info.file_path) ? "📽️" : "📄"} <bdi>${esc(info.file_name || "קובץ")}</bdi></a>
   <small>· הועלה${info.uploaded_by ? ` ע״י ${esc(whoName(info.uploaded_by))}` : ""}${info.uploaded_at ? ` ${ptWhen(info.uploaded_at)}` : ""}</small>`;
@@ -19,7 +19,7 @@ function srRow(m) {
   const accept = `application/pdf,.pdf${PT.prayMissing ? "" : `,${PPTX_TYPE},.pptx`}`;
   const has = !!info?.file_path;
   return `<tr data-sr="${iso}"><td data-l="תאריך"><b>${day}</b></td><td class="sr-wide">${esc(m.day || "")}</td><td data-l="מפגש">${esc(meetingKind(m))}</td><td class="sr-wide">${esc(m.place || "")}</td>
-    <td data-l="דובר/ת">${srSpeaker(iso, day)}</td><td data-l="סדרה">${srSeries(iso, day)}</td>
+    <td data-l="דובר/ת">${srSpeaker(iso, day)}</td><td data-l="סדרה">${srSeries(iso, day)}</td><td data-l="קטע / נושא">${srTopic(iso, day)}</td>
     <td data-l="מצגת דרשה">${has ? srFile(info) : `<span class="sr-none">עוד לא הועלתה</span>`}</td>
     <td class="sr-act" data-l="פעולות">${PT.missing || !ptCanManage(iso) ? "" : `<div>
       <label class="link-btn">${has ? "החלפה" : "העלאה"}<input type="file" class="sr-in" accept="${accept}" data-pt-file="${iso}" aria-label="${has ? "החלפת" : "העלאת"} מצגת הדרשה של ${day}"></label>
@@ -37,11 +37,11 @@ function srPast() {
 const srPlain = (s) => String(s || "").normalize("NFD").replace(/[\u0591-\u05C7]/g, "").toLowerCase(); // search without vowel marks
 function srPastHtml() {
   const words = srPlain(SR.q).split(/\s+/).filter(Boolean);
-  const list = srPast().filter((x) => { const t = srPlain([x.title, ...x.series, x.date.split("-").reverse().join("/"), x.info?.file_name, state.plans?.get(x.date)?.speaker, state.plans?.get(x.date)?.series].join(" ")); return words.every((w) => t.includes(w)); });
+  const list = srPast().filter((x) => { const t = srPlain([x.title, ...x.series, x.date.split("-").reverse().join("/"), x.info?.file_name, state.plans?.get(x.date)?.speaker, state.plans?.get(x.date)?.series, state.plans?.get(x.date)?.topic].join(" ")); return words.every((w) => t.includes(w)); });
   if (!list.length) return `<p class="status">לא נמצאו דרשות לחיפוש הזה</p>`;
   return `<p class="hint" role="status">${list.length} דרשות</p><div class="duty-table"><table class="sr-table sr-old"><thead><tr><th>תאריך</th><th>נושא</th><th class="sr-wide">סדרה</th><th class="sr-wide">דובר/ת</th><th>מצגת דרשה</th><th>סרטון</th></tr></thead><tbody>${list.slice(0, SR.shown).map((x) => `<tr>
       <td><time datetime="${esc(x.date)}">${esc(x.date ? x.date.split("-").reverse().join("/") : "")}</time></td>
-      <td><b>${esc(x.title || "דרשה")}</b></td><td class="sr-wide">${x.series.length ? x.series.map(esc).join(" · ") : esc(state.plans?.get(x.date)?.series || "")}</td><td class="sr-wide">${esc(state.plans?.get(x.date)?.speaker || "")}</td>
+      <td><b>${esc(x.title || state.plans?.get(x.date)?.topic || "דרשה")}</b>${x.title && state.plans?.get(x.date)?.topic ? `<br><small>${esc(state.plans.get(x.date).topic)}</small>` : ""}</td><td class="sr-wide">${x.series.length ? x.series.map(esc).join(" · ") : esc(state.plans?.get(x.date)?.series || "")}</td><td class="sr-wide">${esc(state.plans?.get(x.date)?.speaker || "")}</td>
       <td>${x.info ? srFile(x.info) : `<span class="sr-none">אין</span>`}</td>
       <td>${x.id ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener" aria-label="צפייה בדרשה: ${esc(x.title)}">צפייה</a>` : `<span class="sr-none">אין</span>`}</td></tr>`).join("")}</tbody></table></div>
     ${list.length > SR.shown ? `<button class="btn ghost" type="button" data-sr-more>דרשות קודמות</button>` : ""}`;
@@ -51,15 +51,16 @@ function renderSermons() {
   const el = $("sermons");
   if (!SR.videos || !PT.loaded) { el.innerHTML = `<p class="status">טוען…</p>`; srLoad().then(() => state.tab === "sermons" && renderSermons()); return; }
   ptFreshen(); // a sermon the speaker uploaded meanwhile
-  const typing = document.activeElement?.id === "sr-q";
+  const typing = document.activeElement?.id === "sr-q", at = document.activeElement?.closest?.("[data-sr-topic]"), sel = at && [at.dataset.srTopic, at.selectionStart, at.selectionEnd];
   const next = upcomingMeetings(state.meetings).slice(0, 6);
   el.innerHTML = `<div class="adm-box"><h2>דרשות</h2>
-    <p class="adm-hint">משבצים כאן דובר/ת וסדרה לכל אסיפה. השיבוץ מופיע ב"האסיפה הקרובה", ולא באתר הקהילה. מעלים את מצגת הדרשה, או שולחים לדובר/ת לינק להעלאה. אפשר להעלות גם מהלשונית "האסיפה הקרובה", וזו אותה מצגת.</p>${PT.missing ? ptWarnings() : ""}
-    ${next.length ? `<div class="duty-table"><table class="sr-table sr-next"><thead><tr><th>תאריך</th><th class="sr-wide">יום</th><th>מפגש</th><th class="sr-wide">מיקום</th><th>דובר/ת</th><th>סדרה</th><th>מצגת דרשה</th><th>פעולות</th></tr></thead><tbody>${next.map(srRow).join("")}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}</div>
+    <p class="adm-hint">משבצים כאן דובר/ת וסדרה לכל אסיפה, וכותבים את הקטע או הנושא של הדרשה (נשמר לבד). השיבוץ מופיע ב"האסיפה הקרובה", ולא באתר הקהילה. מעלים את מצגת הדרשה, או שולחים לדובר/ת לינק להעלאה. אפשר להעלות גם מהלשונית "האסיפה הקרובה", וזו אותה מצגת.</p>${PT.missing ? ptWarnings() : ""}
+    ${next.length ? `<div class="duty-table"><table class="sr-table sr-next"><thead><tr><th>תאריך</th><th class="sr-wide">יום</th><th>מפגש</th><th class="sr-wide">מיקום</th><th>דובר/ת</th><th>סדרה</th><th>קטע / נושא</th><th>מצגת דרשה</th><th>פעולות</th></tr></thead><tbody>${next.map(srRow).join("")}</tbody></table></div>` : `<p class="adm-hint">אין אסיפות קרובות.</p>`}</div>
     <div class="adm-box"><h2>דרשות קודמות</h2>
-    <input class="lg-search" type="search" id="sr-q" placeholder="חיפוש לפי נושא, סדרה או תאריך" aria-label="חיפוש בדרשות" value="${esc(SR.q)}">
+    <input class="lg-search" type="search" id="sr-q" placeholder="חיפוש לפי נושא, קטע, סדרה או תאריך" aria-label="חיפוש בדרשות" value="${esc(SR.q)}">
     <div id="sr-past">${srPastHtml()}</div></div>`;
   if (typing) { const q = $("sr-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (sel) { const t = el.querySelector(`[data-sr-topic="${sel[0]}"]`); t?.focus({ preventScroll: true }); t?.setSelectionRange(sel[1], sel[2]); }
 }
 document.addEventListener("input", (e) => { if (e.target.id === "sr-q") { SR.q = e.target.value; SR.shown = 12; $("sr-past").innerHTML = srPastHtml(); } });
 document.addEventListener("click", (e) => { if (e.target.closest("[data-sr-more]")) { SR.shown += 24; $("sr-past").innerHTML = srPastHtml(); } });
@@ -74,6 +75,21 @@ function srSeries(iso, day) {
   const cur = srPlan(iso).series;
   return `<button class="sr-pick${cur ? "" : " none"}" type="button" data-sr-open="series" data-iso="${iso}" aria-haspopup="dialog" aria-label="סדרה ב-${day}: ${esc(cur || "לא נבחרה")}">${esc(cur || "בחירת סדרה")}</button>`;
 }
+
+// free text: the passage (קולוסים ד 1-6) or the subject. Saved on leaving the box or on Enter; what is being typed survives a redraw (SR.draft)
+const srTopic = (iso, day) => `<textarea class="sr-topic" rows="1" maxlength="200" data-sr-topic="${iso}" placeholder="קטע או נושא" aria-label="קטע או נושא הדרשה של ${day}">${esc(SR.draft[iso] ?? srPlan(iso).topic ?? "")}</textarea>`;
+document.addEventListener("input", (e) => { if (e.target.matches?.("[data-sr-topic]")) SR.draft[e.target.dataset.srTopic] = e.target.value; });
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.matches?.("[data-sr-topic]")) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener("focusout", async (e) => {
+  if (!e.target.matches?.("[data-sr-topic]") || !e.target.isConnected) return;
+  const iso = e.target.dataset.srTopic, typed = SR.draft[iso];
+  if (typed === undefined) return;
+  const v = typed.replace(/\s+/g, " ").trim();
+  if (v === (srPlan(iso).topic || "")) { delete SR.draft[iso]; e.target.value = v; return; }
+  if (!(await srSave(iso, { topic: v || null }))) return; // the text stays in the box, to try again
+  if (SR.draft[iso] === typed) { delete SR.draft[iso]; const t = document.querySelector(`[data-sr-topic="${iso}"]`); if (t) t.value = v; }
+  toast(`${ptDay(iso)} · ${v ? "הקטע / הנושא נשמר ✓" : "הקטע / הנושא הוסר"}`);
+});
 
 // the list opens under the button, with a search line on top; a name that isn't there is added from the same line
 let srPop = null;
@@ -164,6 +180,7 @@ function srInviteText(iso) {
   const base = location.origin + location.pathname.replace(/[^/]*$/, "") + "respond.html?k=sermon&t=" + p.invite_token;
   return `היי ${p.speaker.split(" ")[0]}!\n` +
     `שובצת ל*דרשה* ב${mt ? `${meetingKind(mt)}, ` : ""}*${iso.split("-").reverse().join("/")}*${mt?.place ? ` (${mt.place})` : ""}${p.series ? `, בסדרה ${p.series}` : ""}.\n` +
+    (p.topic ? `קטע / נושא: *${p.topic}*\n` : "") +
     `שיבץ/ה: ${myName()}\n\n` +
     `✅ לאישור: ${base}&a=yes\n` +
     `❌ לא אוכל (עם סיבה): ${base}&a=no\n\n` +

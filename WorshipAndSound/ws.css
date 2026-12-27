@@ -713,11 +713,15 @@ main > .tabs button { white-space: nowrap; flex: none; }
 @media (max-width: 700px) { .nc-facts { grid-template-columns: minmax(0, 1fr); } .nc-facts > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; padding: 9px 14px; } .nc-facts > div + div { border-inline-start: 0; border-top: 1px solid var(--line); } .nc-facts dd { margin: 0; } }
 .nc-facts dd small { display: block; font-weight: 400; color: var(--muted); font-size: .88rem; }
 .sr-pick { text-align: start; cursor: pointer; position: relative; padding-inline-end: 24px !important;  font: inherit; font-size: .92rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 130px; max-width: 200px; min-height: 38px; } .sr-pick.none { color: var(--accent-ink); }
-@media (max-width: 760px) { /* the coming meetings: a block per meeting, so the lists have room */
+@media (max-width: 960px) { /* the coming meetings: a block per meeting, so the lists have room */
   .sr-next, .sr-next tbody { display: block; } .sr-next thead { display: none; }
   .sr-next tr { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .sr-next td:not(.sr-wide) { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; height: auto; border: 0; padding: 0; } .sr-next td.sr-wide { display: none; }
   .sr-next td::before { content: attr(data-l); color: var(--muted); font-size: .85rem; } .sr-next .sr-pick { max-width: none; min-height: 42px; } .sr-next .sr-act div { flex-direction: row; gap: 4px 18px; } }
+.sr-topic { display: block; box-sizing: border-box; font: inherit; font-size: .92rem; line-height: 1.4; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; width: 100%; min-width: 150px; min-height: 38px; max-height: 130px; resize: none; field-sizing: content; } .sr-topic::placeholder { color: var(--muted); opacity: 1; }
+.sr-next td:not([data-l="מצגת דרשה"]) { overflow-wrap: break-word; } .sr-next td:nth-child(2) { white-space: nowrap; } .sr-next .sr-none { overflow-wrap: normal; } /* whole words only; a long file name may still break */
+@media (min-width: 961px) and (max-width: 1100px) { .sr-next td, .sr-next th { padding-inline: 6px; } .sr-next .sr-topic { min-width: 120px; } .sr-next .sr-pick { min-width: 112px; } .sr-next .sr-act div { flex-direction: column; gap: 0; } }
+@media (max-width: 960px) { .sr-topic { min-width: 0; min-height: 42px; font-size: 1rem; } }
 .sr-pick::after { content: ""; position: absolute; inset-inline-end: 10px; top: calc(50% - 5px); width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .sr-next .assign { min-height: 34px; background: none; font: inherit; font-size: .9rem; justify-self: start; } .sr-next .person { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
 .sr-next .person button { min-width: 30px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; } .sr-next .person .sr-wa { color: #25d366; font-size: 1.05rem; } [data-theme="light"] .sr-next .person .sr-wa { color: #0f7a3a; }
