@@ -5,7 +5,7 @@
 (() => {
   const KEY = "oh-access", OLD_PHONE = "oh-phone", DEV = "oh-dev", BACK = "oh-admin-login"; // BACK = where Google's answer goes (index.html)
   const URL_ = "https://pualpwrkztjzhgpaqudm.supabase.co", ANON = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
-  const SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
+  const SDK = "/vendor/supabase-2.45.4.min.js"; // from this site, not a CDN: Safari's privacy protection may hide the address from other sites' scripts
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,12 +42,21 @@
   }
   const andList = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " ו" + a[a.length - 1] : a[0] || "");
 
+  // Google's answer (#access_token=…) is read here, by the site itself, and handed to the library. When the library read
+  // it alone, an iPhone with Safari's privacy protection came back signed out every time, in a loop (28.12.2026).
+  const back = get(BACK) === "community"; // coming back from Google
+  const answer = new URLSearchParams(location.hash.slice(1));
+  const tokens = back && answer.get("access_token") && answer.get("refresh_token") ? { access_token: answer.get("access_token"), refresh_token: answer.get("refresh_token") } : null;
+  const failed = back && /error_description=/.test(location.hash + location.search);
+  if (back) set(BACK, null);
+  if (tokens) history.replaceState(null, "", location.pathname + location.search); // no tokens in the address bar
+
   // ---------- the signed-in person ----------
   let client = null;
   const ready = new Promise((resolve) => {
     const s = document.createElement("script");
     s.src = SDK; s.async = true;
-    s.onload = () => { try { client = window.supabase.createClient(URL_, ANON, { db: { schema: "or_hasharon_worship" } }); } catch {} resolve(client); };
+    s.onload = () => { try { client = window.supabase.createClient(URL_, ANON, { db: { schema: "or_hasharon_worship" }, auth: { detectSessionInUrl: false } }); } catch {} resolve(client); };
     s.onerror = () => resolve(null);
     document.head.append(s);
   });
@@ -59,7 +68,9 @@
     const c = await ready;
     if (!c) return null;
     try {
-      const { data: { session }, error } = await c.auth.getSession(); // (also reads Google's answer from the address)
+      let session, error;
+      if (tokens && !tokens.used) { tokens.used = true; ({ data: { session }, error } = await c.auth.setSession({ access_token: tokens.access_token, refresh_token: tokens.refresh_token })); }
+      else ({ data: { session }, error } = await c.auth.getSession());
       if (!session) return error ? null : { status: "anon" };
       const r = await c.rpc("site_me", { p_device: await deviceName(), p_kind: kind });
       if (r.error) return null;
@@ -80,9 +91,6 @@
     try { await window.ohRpc("site_view_me", { p_video: v.id, p_title: v.type === "hallel" ? "הלל" : v.title || "", p_date: v.date || null, p_type: v.type || null, p_device: await deviceName() }); } catch {}
   };
 
-  const back = get(BACK) === "community";                      // coming back from Google
-  const failed = back && /error_description=/.test(location.hash + location.search);
-  if (back) set(BACK, null);
   const remembered = !back && /^(member|admin)$/.test(get(KEY) || "");
   if (remembered) {
     // open straight away; the quiet check only closes the site for whoever is signed out or was taken off the list
@@ -91,7 +99,8 @@
     document.documentElement.classList.add("locked");
     whoAmI(back ? "login" : "visit").then((me) => {
       if (me?.status === "approved") letIn(me);
-      else lock(me || { status: "offline" }, failed ? "הכניסה עם Google לא הושלמה. נסו שוב." : "");
+      else lock(me || { status: "offline" }, failed ? "הכניסה עם Google לא הושלמה. נסו שוב."
+        : back && !tokens && me?.status === "anon" ? "הכניסה עם Google לא הושלמה. נסו שוב. אם זה חוזר, פתחו את האתר בלשונית רגילה ולא בגלישה פרטית." : "");
     });
   }
 
