@@ -1,4 +1,4 @@
-// The "שימושים" tab of the management site (admins only): the entry log of the community site — charts, who watched what, and who came from several devices (site_access.sql,
+// The "שימושים" tab of the management site (admins only): the entry log of the community site — charts and who watched what (site_access.sql,
 // site_views.sql, site_members.sql). The people themselves are in users-admin.js.
 const fmtWhen = (t) => {
   const d = new Date(t);
@@ -8,7 +8,7 @@ const fmtWhen = (t) => {
 async function loadSiteAccess() {
   const [ph, lg, vw] = await Promise.all([
     sb.from("site_phones").select("*").order("name"),
-    sb.from("site_logins").select("*").eq("ok", true).order("at", { ascending: false }).limit(3000),
+    sb.from("site_logins").select("at, email, phone").eq("ok", true).order("at", { ascending: false }).limit(3000),
     sb.from("site_views").select("*").order("at", { ascending: false }).limit(5000), // who opened which video (site_views.sql)
     loadPeople()]);
   siteAcc.err = (ph.error || lg.error)?.message || "";
@@ -20,54 +20,21 @@ async function loadSiteAccess() {
   const keyed = (rows) => (rows || []).map((r) => ({ ...r, phone: r.email || mailOf.get(r.phone) || r.phone }));
   siteAcc.views = keyed(vw.data);
   siteAcc.logs = keyed(lg.data);
-  siteAcc.ok = groupLogs(siteAcc.logs);
 }
-
-// one device = its short id (#abc123, kept in the browser by gate.js); the same device on another network (home
-// Wi-Fi / cellular) is still one device, with several IP addresses
-const devKey = (device) => (String(device || "").match(/#(\w+)$/) || [])[1] || String(device || "");
-// group log rows: per phone → { last, count, devices: Map(device id → {device, ips: Set, last, count}) }
-function groupLogs(rows) {
-  const by = new Map();
-  for (const r of rows) {
-    let g = by.get(r.phone);
-    if (!g) by.set(r.phone, (g = { phone: r.phone, last: r.at, lastRow: r, count: 0, devices: new Map() }));
-    g.count += r.hits || 1;
-    const k = devKey(r.device);
-    const d = g.devices.get(k);
-    if (d) { d.count += r.hits || 1; if (r.ip) d.ips.add(r.ip); }
-    else g.devices.set(k, { device: r.device, ips: new Set(r.ip ? [r.ip] : []), last: r.at, count: r.hits || 1 });
-  }
-  return by;
-}
-
-const devList = (g) => g ? `<ul class="sa-devs">${[...g.devices.values()].map((d) =>
-  `<li><bdi dir="ltr" class="sa-dev">${esc(d.device || "מכשיר לא ידוע")}</bdi><br>${fmtWhen(d.last)}${d.count > 1 ? ` · ${d.count} פעמים` : ""} · <bdi dir="ltr">IP ${esc([...d.ips].join(", ") || "?")}</bdi></li>`).join("")}</ul>` : "";
-
-// an admin may mark a person's devices as fine (devices_ok): it stays quiet until a new device shows up
-const okDevs = (key) => { const p = personOf(key); return new Set([...(p?.member?.devices_ok || []), ...(siteAcc.phones.find((x) => x.phone === p?.phone)?.devices_ok || [])]); };
-const isFlagged = (g) => !!g && g.devices.size > 1 && [...g.devices.keys()].some((k) => !okDevs(g.phone).has(k));
 
 async function refreshPeople() { await loadSiteAccess(); renderSiteAccess(); }
 // the whole page: the report and charts on top, then the views; the people are drawn by users-admin.js in their own tab
 function renderSiteAccess() {
   const nameOf = (key) => personOf(key)?.name || siteAcc.phones.find((p) => p.phone === key)?.name || "";
   const isAdminKey = (key) => !!personOf(key)?.admin; // admins are left out of the report, the charts and the views
-  const multi = [...siteAcc.ok.values()].filter((g) => personOf(g.phone) && !isAdminKey(g.phone) && isFlagged(g));
-  // people who entered from more than one device, at the very top of the page
-  const reportHtml = multi.length
-    ? `<div class="sa-alert" role="alert"><b>⚠ ${multi.length === 1 ? "אדם אחד נכנס" : `${multi.length} אנשים נכנסו`} לאתר מיותר ממכשיר אחד</b>
-      <ul>${multi.map((g) => `<li>${esc(nameOf(g.phone) || "בלי שם")} · <bdi dir="ltr">${esc(g.phone)}</bdi> · <b>${g.devices.size} מכשירים</b>${devList(g)}
-        <button class="btn sa-approve" type="button" data-sa-approve="${esc(g.phone)}">✓ זה בסדר, לאשר</button></li>`).join("")}</ul></div>`
-    : `<div class="sa-ok">✓ אף אחד לא נכנס לאתר מיותר ממכשיר אחד (בלי המנהלים).</div>`;
-  document.getElementById("sa-report").innerHTML = (siteAcc.err ? `<p class="db-warning">${esc(siteAcc.err)}</p>` : "") + reportHtml
+  document.getElementById("sa-report").innerHTML = (siteAcc.err ? `<p class="db-warning">${esc(siteAcc.err)}</p>` : "")
     + chartsHtml(siteAcc.logs.filter((r) => !isAdminKey(r.phone)), nameOf, siteAcc.views.filter((r) => !isAdminKey(r.phone)));
   renderViews(nameOf, isAdminKey);
   renderPeople();
 }
 
 // ---------- charts (top of the admin page): entries per person, entries per day. Admins left out. ----------
-// one entry = one row of the log (a device's visits within 30 minutes are one row)
+// one entry = one row of the log (visits within 30 minutes are one row)
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const niceMax = (m) => { if (m <= 5) return Math.max(1, m); const p = 10 ** Math.floor(Math.log10(m)); const f = m / p; return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
 function chartsHtml(rows, nameOf, views = []) {
@@ -204,11 +171,3 @@ document.addEventListener("keydown", (e) => { const s = e.target.closest?.("#sa-
   document.addEventListener("focusin", (e) => { const el = at(e); if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); } else hide(); });
   document.addEventListener("scroll", hide, { passive: true });
 })();
-
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-sa-approve]");
-  if (!b) return;
-  // these devices are fine: the alert goes away (and comes back only for a device not seen yet)
-  const p = personOf(b.dataset.saApprove);
-  await saveSteps("אושר", () => memberRow(p, { devices_ok: [...siteAcc.ok.get(p.email).devices.keys()] }));
-});

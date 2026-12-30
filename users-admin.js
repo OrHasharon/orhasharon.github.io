@@ -54,14 +54,13 @@ function renderPeople() {
   const q = (...x) => esc(x.join(" ").toLowerCase() + " " + x.map((v) => String(v || "").replace(/\D/g, "")).join(" "));
   const listName = (ph) => siteAcc.phones.find((c) => c.phone === ph)?.name;
   const tr = (p) => {
-    const g = siteAcc.ok?.get(p.email), self = p.email === me, em = esc(p.email), who = esc(p.name || p.email);
-    return `<tr data-q="${q(p.name, p.email, p.phone)}"${!p.admin && isFlagged(g) ? ' class="sa-multi"' : ""}>
+    const self = p.email === me, em = esc(p.email), who = esc(p.name || p.email);
+    return `<tr data-q="${q(p.name, p.email, p.phone)}">
       <td data-l="שם"><input class="u-in" data-p-name="${em}" value="${esc(p.name)}" placeholder="שם" aria-label="שם"></td>
       <td data-l="מייל">${self ? `<span><bdi dir="ltr">${em}</bdi> (את/ה)</span>` : `<input class="u-in u-mail" type="email" dir="ltr" data-p-email="${em}" value="${em}" aria-label="המייל של ${who}">`}</td>
       <td data-l="טלפון"><input class="u-in u-phone" type="tel" dir="ltr" data-p-phone="${em}" value="${esc(fmtPhone(p.phone))}" placeholder="050-0000000" aria-label="הטלפון של ${who}"></td>
       <td data-l="גישה לניהול" class="u-acc"><input type="checkbox" data-p-access="${em}"${roleOf(p) ? " checked" : ""}${p.admin ? " disabled" : ""} aria-label="גישה לניהול: ${who}"></td>
       <td data-l="תפקידים">${self ? roleLabel("admin") : rolePick(roleOf(p), `data-p-role="${em}"`, who, ppl.roleOpen === p.email)}</td>
-      <td data-l="כניסה אחרונה">${p.admin ? `<span class="adm-hint">לא נרשם למנהלים</span>` : g ? `<div>${fmtWhen(g.last)}<details><summary>${isFlagged(g) ? "⚠ " : g.devices.size > 1 ? "✓ " : ""}${g.devices.size} ${g.devices.size === 1 ? "מכשיר" : "מכשירים"}</summary>${devList(g)}</details></div>` : "עוד לא נכנס/ה"}</td>
       <td data-l="נוסף ע״י">${p.addedBy ? `<bdi>${esc(personOf(p.addedBy.toLowerCase())?.name || p.addedBy)}</bdi>` : "—"}</td>
       <td class="u-act">${self ? "" : `<button class="link-btn" data-p-del="${em}" aria-label="הסרת ${who}">הסרה</button>`}</td></tr>`;
   };
@@ -80,7 +79,7 @@ function renderPeople() {
       ${rolePick("", 'name="role"', "המשתמש/ת החדש/ה")}<button class="btn" type="submit">הוספה</button></form>
     ${ppl.pending.length ? "" : `<p class="adm-hint">אין בקשות כניסה שממתינות לאישור.</p>`}
     <input type="search" class="sa-search" id="p-search" placeholder="🔍 חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש משתמשים" value="${esc(ppl.q)}">
-    <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>כניסה אחרונה</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
+    <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
     ${ppl.declined.length ? `<h3>בקשות שנדחו</h3><ul class="adm-list">${ppl.declined.map((m) => `<li>${esc(m.name)} · <bdi dir="ltr">${esc(m.email)}</bdi> <button class="link-btn" data-p-yes="${esc(m.email)}">אישור בכל זאת</button> <button class="link-btn" data-p-forget="${esc(m.email)}">מחיקה</button></li>`).join("")}</ul>` : ""}
     <p><button class="link-btn" data-p-refresh>רענון</button></p>

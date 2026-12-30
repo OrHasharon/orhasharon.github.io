@@ -374,17 +374,13 @@ html.locked body > *:not(#gate) { display: none !important; }
 .adm-list { margin: 0; padding-inline-start: 18px; } .adm-list li { margin: 4px 0; }
 .sa-devs { margin: 6px 0 0; padding-inline-start: 18px; font-size: .85rem; color: var(--muted); } .sa-devs li { margin: 4px 0; }
 .sa-dev { color: var(--ink); } .sa-nw { white-space: nowrap; }
-.adm-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; z-index: 50; }
 .sa-alert { background: #7a2a1e; color: #fff; border-radius: 10px; padding: 12px 16px; margin: 6px 0 12px; } /* white on dark red ~9:1, both themes */
-.sa-alert ul { margin: 6px 0 0; padding-inline-start: 18px; }
-.sa-alert .sa-approve { display: block; margin: 8px 0 4px; background: #fff; color: #7a2a1e; border-color: #fff; font-weight: 700; } .sa-alert .sa-devs, .sa-alert .sa-dev { color: #f3d9d4; }
-.sa-multi td { background: rgba(229, 115, 115, .12); }
+.adm-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; z-index: 50; }
 .header-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-inline-start: auto; } /* admins: 'ניהול' next to the YouTube link (gate.js) */
 .adm-name { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; width: 110px; margin-inline-end: 6px; }
 .adm-list li { list-style: none; } .adm-list { padding: 0; }
 .adm-phone { width: 130px; } .adm-missing { border-color: #e57373; box-shadow: 0 0 0 1px #e57373; }
 .adm-list li { margin: 8px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sa-report .sa-alert { margin: 0; } .sa-ok { background: rgba(102, 187, 106, .14); border: 1px solid rgba(102, 187, 106, .5); border-radius: 10px; padding: 10px 14px; }
 .sa-search { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 100%; margin: 4px 0 8px; }
 /* admin charts (site-access.js): one series in the site's gold; hairline grid; text in text colours */
 .ch-box { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
@@ -566,7 +562,6 @@ button.duty-chip { cursor: pointer; }
   .u-table td.u-act { display: block; } .u-table .u-in { min-width: 0; min-height: 42px; } .u-table bdi { overflow-wrap: anywhere; }
 }
 .gate-box .btn, .adm-btn, .adm .btn { color: #1b1408; } /* dark on gold, as everywhere else (white was under 4.5:1) */
-.adm .sa-alert .sa-approve { color: #7a2a1e; }
 .u-req { background: var(--surface); margin: 0; }
 /* the change log (WorshipAndSound/manage.js), on the management site and on admin.html */
 .history-btn { background: none; border: 1px solid var(--line, rgba(255,255,255,.18)); color: var(--muted, inherit); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: .88rem; cursor: pointer; }

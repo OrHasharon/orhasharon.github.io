@@ -3,31 +3,12 @@
 // A device that was let in is remembered (localStorage "oh-access") and quietly checked again on every visit: whoever was
 // removed is locked out on their next visit. Signing in on the management site counts here too (same Google session).
 (() => {
-  const KEY = "oh-access", OLD_PHONE = "oh-phone", DEV = "oh-dev", BACK = "oh-admin-login"; // BACK = went to Google from this screen
+  const KEY = "oh-access", OLD_PHONE = "oh-phone", BACK = "oh-admin-login"; // BACK = went to Google from this screen
   const URL_ = "https://pualpwrkztjzhgpaqudm.supabase.co", ANON = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
   const SDK = "/vendor/supabase-2.45.4.min.js"; // from this site, not a CDN: Safari's privacy protection may hide the address from other sites' scripts
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-  // ---------- what device is this (as far as a browser can tell) ----------
-  async function deviceName() {
-    const ua = navigator.userAgent;
-    let h = {};
-    try { h = (await navigator.userAgentData?.getHighEntropyValues(["model", "platform", "platformVersion"])) || {}; } catch {}
-    let os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
-      : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "";
-    if (os === "Windows" && h.platformVersion) os = parseInt(h.platformVersion, 10) >= 13 ? "Windows 11" : "Windows 10";
-    let model = (h.model || (ua.match(/Android [\d.]+; ([^;)]+)[;)]/) || [])[1] || "").trim();
-    if (model === "K") model = ""; // Chrome's reduced user agent hides the model
-    if (/^SM-/.test(model)) model = "Samsung Galaxy " + model;
-    else if (/^Pixel/.test(model)) model = "Google " + model;
-    const browser = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera"
-      : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
-    let id = get(DEV);
-    if (!id) { id = Math.random().toString(36).slice(2, 8); set(DEV, id); } // tells two devices of the same kind apart
-    return [os, model, browser, `${screen.width}×${screen.height}`, "#" + id].filter(Boolean).join(" · ");
-  }
 
   // the names of the admins to turn to
   async function adminNames() {
@@ -73,7 +54,7 @@
       if (tokens && !tokens.used) { tokens.used = true; ({ data: { session }, error } = await c.auth.setSession({ access_token: tokens.access_token, refresh_token: tokens.refresh_token })); }
       else ({ data: { session }, error } = await c.auth.getSession());
       if (!session) return error ? null : { status: "anon" };
-      const r = await c.rpc("site_me", { p_device: await deviceName(), p_kind: kind });
+      const r = await c.rpc("site_me", { p_device: null, p_kind: kind });
       if (r.error) return null;
       return { ...r.data, email: session.user.email, full: session.user.user_metadata?.full_name || "" };
     } catch { return null; }
@@ -89,7 +70,7 @@
   // the site (app.js) reports an opened video: who watched what (admins aren't logged). A failure never bothers the viewer.
   window.ohLogView = async (v) => {
     if (!v?.id || get(KEY) !== "member") return;
-    try { await window.ohRpc("site_view_me", { p_video: v.id, p_title: v.type === "hallel" ? "הלל" : v.title || "", p_date: v.date || null, p_type: v.type || null, p_device: await deviceName() }); } catch {}
+    try { await window.ohRpc("site_view_me", { p_video: v.id, p_title: v.type === "hallel" ? "הלל" : v.title || "", p_date: v.date || null, p_type: v.type || null, p_device: null }); } catch {}
   };
 
   const remembered = !back && !tokens && /^(member|admin)$/.test(get(KEY) || "");
