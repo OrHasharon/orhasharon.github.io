@@ -77,7 +77,8 @@
     .tpl-pic { overflow: hidden; }
     .tpl-pic img { position: absolute; max-width: none; }
     .tpl-text { display: flex; flex-direction: column; box-sizing: border-box; white-space: pre-wrap; tab-size: 4; font-weight: 400; }
-    .tpl-text > div { white-space: pre-wrap; }
+    /* size 0: only the runs set the height; otherwise a line is never lower than 16px text, and on a phone the song name shrank until it vanished */
+    .tpl-text > div { white-space: pre-wrap; font-size: 0; }
     .stage.tplmode.nobg .tpl-bg { display: none; }
     .pdf-page { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
     .pptx-slot { position: absolute; inset: 0; overflow: hidden; direction: ltr; }
@@ -167,6 +168,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="deck.js?v=13"></script>
   <script src="pptx-live.js?v=1"></script>
-  <script src="screen.js?v=37"></script>
+  <script src="screen.js?v=38"></script>
 </body>
 </html>

@@ -25,12 +25,16 @@ const S = {
   step: null, // the click inside an animated slide to show next: null = from the start, "end" = all of it, n = after n clicks
   week: {},   // this week's words: opening verse, parasha + reading, prayer requests (this computer only)
 };
-try { S.bg = localStorage.getItem("ws-screen-bg") || "tpl"; S.size = Number(localStorage.getItem("ws-screen-size")) || 1; S.anim = localStorage.getItem("ws-screen-anim") !== "0"; } catch {}
 
 // ---------- control & viewers ----------
 // screen.html controls; screenread.html (window.SCREEN_READONLY) only watches: no keys, no clicks, no toolbar — it shows
 // whatever slide the controlling screen shows, sent over the realtime channel "ws-screen-view-<date code>".
 const READONLY = !!window.SCREEN_READONLY;
+// Every device opens on the presentation. A moving background is a choice for this tab only (it survives a reload):
+// kept per device, a phone that once tried "שמי לילה" went on showing other colours than the projecting computer.
+// A viewer keeps nothing of its own: all of it comes from the controlling screen.
+if (!READONLY) try { S.bg = sessionStorage.getItem("ws-screen-bg") || "tpl"; S.size = Number(localStorage.getItem("ws-screen-size")) || 1; S.anim = localStorage.getItem("ws-screen-anim") !== "0"; } catch {}
+try { localStorage.removeItem("ws-screen-bg"); } catch {}
 // a slide's identity, the same on every computer that loaded the same meeting (the position alone could differ)
 const slideSig = (d) => d ? [d.key, d.song?.id ?? "", d.page ?? "", d.doc ?? "", (d.lines || []).join("|").slice(0, 60), d.ref ?? ""].join("~") : "";
 function viewState() {
@@ -550,7 +554,7 @@ function setAnim(on) { S.anim = on; try { localStorage.setItem("ws-screen-anim",
 function setMode(m) { S.mode = S.mode === m ? "lyrics" : m; show(); }
 function setBg(b) {
   const wasTpl = tplMode();
-  S.bg = b; try { localStorage.setItem("ws-screen-bg", b); } catch {}
+  S.bg = b; try { sessionStorage.setItem("ws-screen-bg", b); } catch {}
   if (tplMode() && !wasTpl) { buildDeck(); const k = deckIndexOf(S.songs[S.idx]?.id); if (k >= 0) S.pos = Math.min(k + S.slide, S.deckSlides.length - 1); }
   if (wasTpl && !tplMode()) {
     const e = S.deckSlides[S.pos];
