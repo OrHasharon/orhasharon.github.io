@@ -617,3 +617,8 @@ button.duty-chip { cursor: pointer; }
 .u-roles .u-level label { position: relative; padding: 0; min-height: 34px; border-radius: 0; font-size: .85rem; } .u-level label + label { border-inline-start: 1px solid var(--line); }
 .u-roles .u-level input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .u-level span { padding: 5px 12px; } .u-level input:checked + span { background: var(--accent); color: #1b1408; font-weight: 700; } .u-level input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -3px; }
+
+/* entry with a code, for whoever has no e-mail (gate.js) */
+.gate-code { display: grid; gap: 10px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); } .gate-code[hidden] { display: none; }
+.gate-code .gate-hint { text-wrap: balance; }
+.gate-box #gate-code { letter-spacing: .16em; min-width: 0; width: 100%; } .gate-box .gate-second { background: none; border: 1px solid var(--accent); color: var(--ink); }

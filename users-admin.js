@@ -19,12 +19,14 @@ const rolePick = (cur, attr, who, open = false) => { const on = cur.split(","), 
     const level = (key, name, yes) => `<label><input type="radio" name="u-level-${set}-${k}" ${attr.startsWith("name") ? "data-new-level" : attr} value="${key}"${yes ? " checked" : ""}${off}><span>${name}</span></label>`;
     return view ? `<span class="u-role-two">${tick}<span class="u-level" role="radiogroup" aria-label="${l}: צפיה או עריכה">${level(view, "צפיה", any && !edit)}${level(k, "עריכה", edit)}</span></span>` : tick;
   }).join("")}</span></details>`; };
-const ppl = { list: [], pending: [], declined: [], members: [], error: "", q: "" };
+const ppl = { list: [], pending: [], declined: [], members: [], codes: null, newCode: "", error: "", q: "" };
 
 async function loadPeople() {
-  const [al, ed, me, tm] = await Promise.all([
+  const [al, ed, me, tm, cd] = await Promise.all([
     sb.from("allowed_users").select("*"), sb.from("duty_editors").select("*"),
-    sb.from("site_members").select("*").order("asked_at"), sb.from("members").select("id, name, notes, active").order("name")]);
+    sb.from("site_members").select("*").order("asked_at"), sb.from("members").select("id, name, notes, active").order("name"),
+    sb.from("site_codes").select("*").order("created_at", { ascending: false })]);
+  ppl.codes = cd.error ? null : cd.data; // null until site_codes.sql runs: the section stays hidden
   const bad = al.error || ed.error || me.error || tm.error;
   ppl.error = bad ? bad.message : "";
   ppl.members = tm.data || [];
@@ -82,10 +84,37 @@ function renderPeople() {
     <div class="duty-table users-table"><table class="u-table"><thead><tr><th>שם</th><th>מייל</th><th>טלפון</th><th>גישה לניהול</th><th>תפקידים</th><th>נוסף ע״י</th><th>פעולות</th></tr></thead><tbody>
     ${ppl.list.map(tr).join("")}</tbody></table></div>
     ${ppl.declined.length ? `<h3>בקשות שנדחו</h3><ul class="adm-list">${ppl.declined.map((m) => `<li>${esc(m.name)} · <bdi dir="ltr">${esc(m.email)}</bdi> <button class="link-btn" data-p-yes="${esc(m.email)}">אישור בכל זאת</button> <button class="link-btn" data-p-forget="${esc(m.email)}">מחיקה</button></li>`).join("")}</ul>` : ""}
+    ${codesHtml()}
     <p><button class="link-btn" data-p-refresh>רענון</button></p>
     <p class="adm-hint">כל מי שבטבלה נכנס/ת לאתר הקהילה עם Google. <b>גישה לניהול</b> = כניסה לאתר הניהול: "האסיפה הקרובה" (כולל עריכה של פרשת השבוע, סעודת האדון ובקשות התפילה) ו"ארכיון מצגות". התפקידים פותחים עוד לשוניות: <b>צוות הלל וסאונד</b> = שיבוץ, הצוות ושירים. <b>תורניות</b>, <b>אסיפות שבת</b>, <b>דרשות</b> ו<b>לוגים</b> = הלשונית באותו שם. בתורניות, באסיפות שבת ובדרשות בוחרים <b>צפיה</b> (רואים בלי לשנות) או <b>עריכה</b> (רואים ומשנים). מי שמסומן בדרשות, בצפיה או בעריכה, מופיע ברשימת הדוברים. <b>שקופיות</b> = להעביר מהטלפון את השקופיות במסך ההקרנה, בזמן ההקרנה. <b>מנהל/ת</b> = הכול, כולל הלשונית הזאת.</p>`;
   peopleFilter();
 }
+// whoever has no e-mail: a personal code, typed once on the entry screen (site_codes.sql)
+const fmtCode = (c) => c.slice(0, 4) + " " + c.slice(4);
+function codesHtml() {
+  if (!ppl.codes) return "";
+  return `<h3>קוד כניסה למי שאין מייל</h3>
+    <form class="add-user" id="p-code"><input name="name" required placeholder="שם" aria-label="שם לקוד הכניסה"><input name="phone" type="tel" required dir="ltr" placeholder="050-0000000" aria-label="טלפון לקוד הכניסה"><button class="btn" type="submit">יצירת קוד</button></form>
+    ${ppl.newCode ? `<p class="gate-ok" role="status">${ppl.newCode}</p>` : ""}
+    ${ppl.codes.length ? `<ul class="adm-list">${ppl.codes.map((c) => `<li><b>${esc(c.name)}</b> · <bdi dir="ltr">${esc(fmtPhone(c.phone))}</bdi> · קוד <bdi dir="ltr"><b>${esc(fmtCode(c.code))}</b></bdi> · ${c.last_at ? "כניסה אחרונה " + fmtWhen(c.last_at) : "עוד לא נכנס/ה"} <button class="link-btn" data-p-uncode="${esc(c.code)}" aria-label="ביטול הקוד של ${esc(c.name)}">ביטול</button></li>`).join("")}</ul>` : `<p class="adm-hint">עוד אין קודים.</p>`}`;
+}
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "p-code") return;
+  e.preventDefault();
+  const f = new FormData(e.target), name = f.get("name").trim(), b = e.target.querySelector("button");
+  b.disabled = true;
+  const { data, error } = await sb.rpc("site_code_new", { p_name: name, p_phone: f.get("phone") });
+  b.disabled = false;
+  if (error || data?.error) return toast(error ? "הקוד לא נוצר: " + error.message : data.error === "name" ? "צריך שם מלא" : "מספר הטלפון לא תקין");
+  ppl.newCode = `הקוד של ${esc(name)}: <bdi dir="ltr">${esc(fmtCode(data.code))}</bdi>`;
+  await refreshPeople();
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-p-uncode]"), c = b && ppl.codes?.find((x) => x.code === b.dataset.pUncode);
+  if (!c || !confirm(`לבטל את הקוד של ${c.name}? הכניסה תיסגר בביקור הבא.`)) return;
+  ppl.newCode = "";
+  await saveSteps("הקוד בוטל", () => sb.from("site_codes").delete().eq("code", c.code));
+});
 // search: hides rows without a re-render, so typing keeps the focus
 function peopleFilter() {
   const v = ppl.q.trim().toLowerCase(), d = v.replace(/\D/g, "");

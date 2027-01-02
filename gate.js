@@ -1,9 +1,10 @@
 // Entry to the community site with a Google account (site_members.sql). Whoever is approved goes straight in; anyone else
 // fills in a name and a phone, and an admin approves the request in the "משתמשים" tab of the management site. There is no entry by phone number any more.
+// Whoever has no e-mail gets a personal code from Uriya and types it here once (site_codes.sql; the admin makes it in "משתמשים").
 // A device that was let in is remembered (localStorage "oh-access") and quietly checked again on every visit: whoever was
 // removed is locked out on their next visit. Signing in on the management site counts here too (same Google session).
 (() => {
-  const KEY = "oh-access", OLD_PHONE = "oh-phone", BACK = "oh-admin-login"; // BACK = went to Google from this screen
+  const KEY = "oh-access", OLD_PHONE = "oh-phone", BACK = "oh-admin-login", CODE = "oh-code"; // BACK = went to Google from this screen
   const URL_ = "https://pualpwrkztjzhgpaqudm.supabase.co", ANON = "sb_publishable_TFMMqLxLWHatd3lXYrUlTQ_aO7MvaQ9";
   const SDK = "/vendor/supabase-2.45.4.min.js"; // from this site, not a CDN: Safari's privacy protection may hide the address from other sites' scripts
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -53,7 +54,14 @@
       let session, error;
       if (tokens && !tokens.used) { tokens.used = true; ({ data: { session }, error } = await c.auth.setSession({ access_token: tokens.access_token, refresh_token: tokens.refresh_token })); }
       else ({ data: { session }, error } = await c.auth.getSession());
-      if (!session) return error ? null : { status: "anon" };
+      if (!session) {
+        if (error) return null;
+        if (!get(CODE)) return { status: "anon" };
+        const r = await c.rpc("site_code_me", { p_code: get(CODE), p_kind: kind });
+        if (r.error || r.data?.status === "busy") return null;
+        if (r.data?.status === "approved") return { status: "approved", name: r.data.name, code: true };
+        set(CODE, null); return { status: "anon" }; // the code was cancelled
+      }
       const r = await c.rpc("site_me", { p_device: null, p_kind: kind });
       if (r.error) return null;
       return { ...r.data, email: session.user.email, full: session.user.user_metadata?.full_name || "" };
@@ -69,7 +77,7 @@
 
   // the site (app.js) reports an opened video: who watched what (admins aren't logged). A failure never bothers the viewer.
   window.ohLogView = async (v) => {
-    if (!v?.id || get(KEY) !== "member") return;
+    if (!v?.id || get(KEY) !== "member" || window.ohMe?.code) return;
     try { await window.ohRpc("site_view_me", { p_video: v.id, p_title: v.type === "hallel" ? "הלל" : v.title || "", p_date: v.date || null, p_type: v.type || null, p_device: null }); } catch {}
   };
 
@@ -114,7 +122,10 @@
         declined: `<p class="gate-hint" data-gate-admins>הבקשה לא אושרה.</p>`,
         offline: `<p class="gate-hint">אין חיבור כרגע.</p><button type="button" class="btn" data-gate-reload>ניסיון נוסף</button>`,
       }[me.status] || `<p class="gate-hint">נכנסים עם חשבון ה-Gmail שלכם. בפעם הראשונה ממלאים שם וטלפון, והבקשה עוברת לאישור.</p>
-          <button type="button" class="btn" data-gate-google>כניסה עם Google</button>`;
+          <button type="button" class="btn" data-gate-google>כניסה עם Google</button>
+          <div class="gate-code" hidden><p class="gate-hint"><b>אין לכם מייל?</b> בקשו קוד כניסה מאוריה סתוי.</p>
+          <label for="gate-code">קוד כניסה</label><input id="gate-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" dir="ltr" placeholder="0000 0000">
+          <button type="submit" class="btn gate-second">כניסה עם קוד</button></div>`;
       box.innerHTML = `<form class="gate-box" novalidate>
         <img src="/logo.png" alt="" class="gate-logo">
         <h1>קהילת אור השרון</h1>
@@ -138,6 +149,20 @@
         else if (e.target.closest("[data-gate-switch]")) { const c = await ready; await c?.auth.signOut({ scope: "local" }); google(); }
         else if (e.target.closest("[data-gate-check]")) recheck(true);
       });
+      // entry with a code: shown only when the database knows it (site_codes.sql)
+      const codes = box.querySelector(".gate-code");
+      if (codes) window.ohRpc("site_code_me", { p_code: "", p_kind: "ask" }).then((r) => { if (!r.error && r.data) codes.hidden = false; }).catch(() => {});
+      const enterCode = async () => {
+        const i = box.querySelector("#gate-code"), btn = codes.querySelector("button"), code = i.value.replace(/\D/g, "");
+        if (code.length !== 8) return fail("בקוד הכניסה יש 8 ספרות", i);
+        btn.disabled = true; btn.textContent = "בודק…";
+        const { data, error } = await window.ohRpc("site_code_me", { p_code: code, p_kind: "login" }).catch((x) => ({ error: x }));
+        btn.disabled = false; btn.textContent = "כניסה עם קוד";
+        if (error || !data) fail("אין חיבור כרגע. נסו שוב בעוד רגע.");
+        else if (data.status === "approved") { set(CODE, code); letIn({ status: "approved", name: data.name, code: true }); }
+        else if (data.status === "busy") fail("היו יותר מדי ניסיונות. נסו שוב בעוד שעה.", i);
+        else fail("הקוד לא מוכר. בדקו אותו, או פנו לאוריה סתוי.", i);
+      };
       const recheck = async (asked) => {
         const now = await whoAmI("login");
         if (!box.isConnected) return;
@@ -152,6 +177,7 @@
       }
       box.querySelector("form").addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (codes && !codes.hidden) return enterCode();
         if (me.status !== "none") return;
         const n = box.querySelector("#gate-name"), p = box.querySelector("#gate-phone"), btn = box.querySelector("[type=submit]");
         if (n.value.trim().length < 2) return fail("צריך למלא שם מלא", n);
